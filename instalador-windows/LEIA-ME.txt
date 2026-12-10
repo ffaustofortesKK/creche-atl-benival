@@ -1,0 +1,22 @@
+CRECHE E ATL - BENIVAL - GESTAO  |  Instalacao no computador (Windows 10 / 11)
+==================================================================
+
+1. Clique com o botao direito no ZIP e escolha "Extrair tudo".
+2. Abra a pasta extraida e faca duplo clique em  instalar.bat
+   (se o Windows avisar "O Windows protegeu o seu PC", clique em
+   "Mais informacoes" e depois "Executar mesmo assim").
+3. Escolha os modulos para ESTE computador:
+      1 - Administracao      4 - Recursos Humanos
+      2 - Tesouraria         5 - Administrador (ve tudo)
+      3 - Estoque            Enter = todos
+4. Use os atalhos "Creche e ATL Benival - ..." no Ambiente de Trabalho.
+
+Contas iniciais:  admin/admin123   administracao/adm123   tesouraria/tes123
+                  estoque/est123   rh/rh123     (altere as senhas!)
+
+IMPORTANTE - DADOS
+Os modulos instalados no MESMO computador partilham os mesmos dados.
+Computadores diferentes (e o telemovel) tem dados separados nesta versao.
+Faca copias de seguranca: modulo Administrador > Copia de seguranca.
+
+Para desinstalar: Menu Iniciar > Creche e ATL Benival > Desinstalar.

@@ -1,0 +1,93 @@
+﻿# =========================================================
+#  Instalador da Creche e ATL - Benival — Gestão (Windows)
+#  Copia o sistema para este computador e cria atalhos para
+#  cada módulo no Ambiente de Trabalho e no Menu Iniciar.
+# =========================================================
+$ErrorActionPreference = 'Stop'
+$origem  = Join-Path $PSScriptRoot 'app'
+$destino = Join-Path $env:LOCALAPPDATA 'ATL-Benival'
+$perfil  = Join-Path $destino 'dados'          # onde ficam guardados os dados (não apagar)
+
+Write-Host ''
+Write-Host '=============================================' -ForegroundColor Cyan
+Write-Host '   Creche e ATL - Benival — Instalação no computador'     -ForegroundColor Cyan
+Write-Host '=============================================' -ForegroundColor Cyan
+Write-Host ''
+
+if (-not (Test-Path (Join-Path $origem 'index.html'))) {
+    Write-Host 'Não encontrei a pasta "app". Extraia o ZIP inteiro (botão direito > Extrair tudo) e execute de novo o instalar.bat.' -ForegroundColor Red
+    exit 1
+}
+
+# 1) Navegador (Edge vem com o Windows; Chrome também serve)
+$candidatos = @(
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+)
+$navegador = $candidatos | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $navegador) {
+    Write-Host 'Não encontrei o Microsoft Edge nem o Google Chrome. Instale um deles e tente novamente.' -ForegroundColor Red
+    exit 1
+}
+
+# 2) Escolher os módulos para este computador
+$modulos = [ordered]@{
+    '1' = @{ id = 'administracao'; nome = 'Administração';     ficheiro = 'index.html?modulo=administracao' }
+    '2' = @{ id = 'tesouraria';    nome = 'Tesouraria';        ficheiro = 'index.html?modulo=tesouraria' }
+    '3' = @{ id = 'estoque';       nome = 'Estoque';           ficheiro = 'index.html?modulo=estoque' }
+    '4' = @{ id = 'rh';            nome = 'Recursos Humanos';  ficheiro = 'index.html?modulo=rh' }
+    '5' = @{ id = 'admin';         nome = 'Administrador';     ficheiro = 'admin.html' }
+}
+Write-Host 'Que módulos quer instalar NESTE computador?'
+foreach ($k in $modulos.Keys) { Write-Host ("   {0} - {1}" -f $k, $modulos[$k].nome) }
+Write-Host ''
+$resposta = Read-Host 'Escreva os números separados por vírgula (ex.: 2,5) ou carregue Enter para instalar todos'
+if ([string]::IsNullOrWhiteSpace($resposta)) { $escolha = @($modulos.Keys) }
+else { $escolha = @($resposta -split '[,; ]+' | Where-Object { $modulos.Contains($_) } | Select-Object -Unique) }
+if ($escolha.Count -eq 0) { Write-Host 'Nenhum módulo válido escolhido.' -ForegroundColor Red; exit 1 }
+
+# 3) Copiar os ficheiros (os dados existentes NÃO são apagados)
+Write-Host ''
+Write-Host "A copiar o sistema para $destino ..."
+New-Item -ItemType Directory -Force -Path $destino | Out-Null
+New-Item -ItemType Directory -Force -Path $perfil  | Out-Null
+Copy-Item -Path (Join-Path $origem '*') -Destination $destino -Recurse -Force
+Copy-Item -Path (Join-Path $PSScriptRoot 'desinstalar.ps1') -Destination $destino -Force
+
+# 4) Criar atalhos
+$ambiente = [Environment]::GetFolderPath('Desktop')
+$menu     = Join-Path ([Environment]::GetFolderPath('Programs')) 'Creche e ATL Benival'
+New-Item -ItemType Directory -Force -Path $menu | Out-Null
+$shell = New-Object -ComObject WScript.Shell
+
+foreach ($k in $escolha) {
+    $m = $modulos[$k]
+    $partes = $m.ficheiro -split '\?', 2
+    $url = ([System.Uri](Join-Path $destino $partes[0])).AbsoluteUri
+    if ($partes.Count -gt 1) { $url = "${url}?$($partes[1])" }
+    foreach ($pasta in @($ambiente, $menu)) {
+        $lnk = $shell.CreateShortcut((Join-Path $pasta ("Creche e ATL Benival - {0}.lnk" -f $m.nome)))
+        $lnk.TargetPath       = $navegador
+        $lnk.Arguments        = "--app=`"$url`" --user-data-dir=`"$perfil`" --no-first-run --no-default-browser-check"
+        $lnk.WorkingDirectory = $destino
+        $lnk.IconLocation     = (Join-Path $destino ("icons\{0}.ico" -f $m.id))
+        $lnk.Description      = "Creche e ATL - Benival — $($m.nome)"
+        $lnk.Save()
+    }
+    Write-Host ("   [OK] Atalho criado: Creche e ATL Benival - {0}" -f $m.nome) -ForegroundColor Green
+}
+
+# Atalho para desinstalar (só no Menu Iniciar)
+$des = $shell.CreateShortcut((Join-Path $menu 'Desinstalar Creche e ATL Benival.lnk'))
+$des.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$des.Arguments  = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $destino 'desinstalar.ps1')`""
+$des.Save()
+
+Write-Host ''
+Write-Host 'Instalação concluída!' -ForegroundColor Green
+Write-Host 'Os atalhos estão no Ambiente de Trabalho e no Menu Iniciar (pasta "Creche e ATL Benival").'
+Write-Host 'Todos os módulos instalados neste computador partilham os mesmos dados.'
+Write-Host 'Faça cópias de segurança no módulo Administrador > Cópia de segurança.'
