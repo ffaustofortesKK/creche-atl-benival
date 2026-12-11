@@ -1,7 +1,9 @@
 {
-  "versao": "2026.12.11.9",
+  "versao": "2026.12.11.10",
   "data": "2026-12-11",
   "notas": [
+    "App dos pais sem ligação online: atualizações por WhatsApp (protegidas pelo PIN) e envio das alterações dos pais à escola",
+    "Acesso à app para os dois encarregados no registo do aluno; irmãos ficam na mesma app",
     "App dos pais: mensagem clara quando ainda não está ligada à creche",
     "Correção: o código QR e o link da app dos pais apontam sempre para o endereço público da app",
     "O módulo \"Administração\" passa a chamar-se \"Secretaria\"",

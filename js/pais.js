@@ -30,7 +30,71 @@ const Fonte = {
       try { const j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); if (j.u && j.k) ls.set('pais_servidor', j); } catch (e) { }
       history.replaceState(null, '', location.pathname + location.search);
     }
+    // atualização recebida da escola por WhatsApp (sem ligação online): #p=TELEFONE.DADOS_CIFRADOS
+    const p = location.hash.match(/p=(\d{9})\.([nz]\.[A-Za-z0-9_-]+)/);
+    if (p) {
+      const antes = ls.get('pais_pacote');
+      ls.set('pais_pacote', { tel: p[1], texto: p[2], recebidoEm: new Date().toISOString() });
+      if (antes && antes.tel !== p[1]) { ls.del('pais_fila'); ls.del('pais_lidas'); }
+      history.replaceState(null, '', location.pathname + location.search);
+    }
     this.servidor = ls.get('pais_servidor');
+  },
+  modo() { return this.online() ? 'online' : ls.get('pais_pacote') ? 'pacote' : 'local'; },
+
+  /* --- modo "atualização por WhatsApp": dados cifrados com o PIN; o que o pai muda fica numa fila
+         que segue para a escola num código, também cifrado --- */
+  pacote: {
+    async abrir(tel, pinHash) {
+      const pk = ls.get('pais_pacote'); if (!pk) throw new Error('SEM_LIGACAO');
+      if (pk.tel !== tel) throw new Error('OUTRO_TEL');
+      return Pacote.decifrar(pk.texto, pinHash, tel);
+    },
+    async entrar(tel, pin) {
+      const h = sha256(tel + ':' + pin); let d;
+      try { d = await this.abrir(tel, h); }
+      catch (e) {
+        if (e.message === 'PIN_ERRADO') throw new Error('Telefone ou PIN incorretos.');
+        if (e.message === 'OUTRO_TEL') throw new Error('A atualização guardada neste telemóvel é de outro número. Entre com o número que recebeu a mensagem da escola.');
+        throw e;
+      }
+      return { token: 'pacote:' + tel, nome: d.encarregado.nome, pinHash: h };
+    },
+    fila() { return ls.get('pais_fila') || []; },
+    guardarFila(f) { ls.set('pais_fila', f); },
+    async dados(token) {
+      const tel = token.slice(7), s = ls.get('pais_sessao') || {}; let d;
+      try { d = await this.abrir(tel, s.pinHash); } catch (e) { throw new Error('SESSAO_EXPIRADA'); }
+      // as alterações já enviadas antes desta atualização deixam de ficar pendentes
+      const f = this.fila().filter(x => !(x.enviadoEm && x.enviadoEm < d.geradoEm)); this.guardarFila(f);
+      this.aplicar(d, f);
+      const lidas = ls.get('pais_lidas') || []; d.notificacoes.forEach(n => { if (lidas.includes(n.id)) n.lida = true; });
+      d.modoPacote = { geradoEm: d.geradoEm, porEnviar: f.filter(x => !x.enviadoEm).length };
+      return d;
+    },
+    aplicar(d, f) {
+      f.forEach(x => {
+        if (x.tipo === 'bloquear' || x.tipo === 'limite') {
+          const p = d.preferencias[x.crianca] = d.preferencias[x.crianca] || { id: x.crianca, bloqueados: [], limiteDiario: 0 };
+          if (x.tipo === 'limite') p.limiteDiario = x.valor;
+          else { p.bloqueados = (p.bloqueados || []).filter(i => i !== x.produto); if (x.bloquear) p.bloqueados.push(x.produto); }
+        } else if (x.tipo === 'evento') {
+          d.respostas = (d.respostas || []).filter(r => !(r.eventoId === x.evento && r.criancaId === x.crianca)).concat([{ id: x.evento + '_' + x.crianca, eventoId: x.evento, criancaId: x.crianca, resposta: x.resposta }]);
+        } else if (x.tipo === 'perfil') {
+          d.pedidos = [{ id: x.id, criancaId: x.crianca, tipo: x.perfil, dados: x.dados, data: x.data, hora: x.hora, estado: 'Pendente' }].concat(d.pedidos || []);
+        }
+      });
+    },
+    juntar(acao) {
+      const k = a => a.tipo === 'bloquear' ? 'b' + a.crianca + a.produto : a.tipo === 'limite' ? 'l' + a.crianca : a.tipo === 'evento' ? 'e' + a.evento + a.crianca : 'p' + a.crianca + a.perfil;
+      const f = this.fila().filter(x => x.enviadoEm || k(x) !== k(acao));
+      const n = { ...acao, id: Util.uid(), data: Util.hoje(), hora: Util.agora() }; f.push(n); this.guardarFila(f); return n;
+    },
+    async codigo(tel, pinHash) {
+      const f = this.fila().filter(x => !x.enviadoEm); if (!f.length) return null;
+      return { texto: 'BNV1:' + tel + '.' + await Pacote.cifrar({ tel, criadoEm: new Date().toISOString(), acoes: f }, pinHash, tel), n: f.length };
+    },
+    marcarEnviado() { const t = new Date().toISOString(); this.guardarFila(this.fila().map(x => x.enviadoEm ? x : { ...x, enviadoEm: t })); }
   },
   online() { return !!(this.servidor && this.servidor.u && this.servidor.k); },
   async rpc(fn, args) {
@@ -104,14 +168,39 @@ const Fonte = {
     }
   },
 
-  async entrar(tel, pin) { return this.online() ? this.rpc('pais_entrar', { p_telefone: tel, p_pin: pin }) : this.local.entrar(tel, pin); },
-  async dados(t) { return this.online() ? this.rpc('pais_dados', { p_token: t }) : this.local.dados(t); },
-  async bloquear(t, c, p, b) { return this.online() ? this.rpc('pais_bloquear', { p_token: t, p_crianca: c, p_produto: p, p_bloquear: b }) : this.local.bloquear(t, c, p, b); },
-  async limite(t, c, v) { return this.online() ? this.rpc('pais_limite', { p_token: t, p_crianca: c, p_valor: v }) : this.local.limite(t, c, v); },
-  async lidas(t, ids) { return this.online() ? this.rpc('pais_marcar_lidas', { p_token: t, p_ids: ids }) : this.local.lidas(t, ids); },
-  async responder(t, e, c, r) { return this.online() ? this.rpc('pais_responder_evento', { p_token: t, p_evento: e, p_crianca: c, p_resposta: r }) : this.local.responder(t, e, c, r); },
-  async atualizarPerfil(t, c, tipo, d) { return this.online() ? this.rpc('pais_atualizar_perfil', { p_token: t, p_crianca: c, p_tipo: tipo, p_dados: d }) : this.local.atualizarPerfil(t, c, tipo, d); },
-  async mudarPin(t, a, n) { return this.online() ? this.rpc('pais_mudar_pin', { p_token: t, p_atual: a, p_novo: n }) : this.local.mudarPin(t, a, n); },
+  async entrar(tel, pin) { const m = this.modo(); return m === 'online' ? this.rpc('pais_entrar', { p_telefone: tel, p_pin: pin }) : m === 'pacote' ? this.pacote.entrar(tel, pin) : this.local.entrar(tel, pin); },
+  async dados(t) { const m = this.modo(); return m === 'online' ? this.rpc('pais_dados', { p_token: t }) : m === 'pacote' ? this.pacote.dados(t) : this.local.dados(t); },
+  prefsAtual(c) { const p = (P.d && P.d.preferencias[c]) || {}; return { id: c, bloqueados: (p.bloqueados || []).slice(), limiteDiario: Number(p.limiteDiario) || 0 }; },
+  async bloquear(t, c, p, b) {
+    const m = this.modo(); if (m === 'online') return this.rpc('pais_bloquear', { p_token: t, p_crianca: c, p_produto: p, p_bloquear: b });
+    if (m === 'pacote') { this.pacote.juntar({ tipo: 'bloquear', crianca: c, produto: p, bloquear: b }); const r = this.prefsAtual(c); r.bloqueados = r.bloqueados.filter(i => i !== p); if (b) r.bloqueados.push(p); P.d.modoPacote.porEnviar = this.pacote.fila().filter(x => !x.enviadoEm).length; return r; }
+    return this.local.bloquear(t, c, p, b);
+  },
+  async limite(t, c, v) {
+    const m = this.modo(); if (m === 'online') return this.rpc('pais_limite', { p_token: t, p_crianca: c, p_valor: v });
+    if (m === 'pacote') { this.pacote.juntar({ tipo: 'limite', crianca: c, valor: Math.max(0, Number(v) || 0) }); const r = this.prefsAtual(c); r.limiteDiario = Math.max(0, Number(v) || 0); P.d.modoPacote.porEnviar = this.pacote.fila().filter(x => !x.enviadoEm).length; return r; }
+    return this.local.limite(t, c, v);
+  },
+  async lidas(t, ids) {
+    const m = this.modo(); if (m === 'online') return this.rpc('pais_marcar_lidas', { p_token: t, p_ids: ids });
+    if (m === 'pacote') { ls.set('pais_lidas', [...new Set([...(ls.get('pais_lidas') || []), ...ids])].slice(-500)); return; }
+    return this.local.lidas(t, ids);
+  },
+  async responder(t, e, c, r) {
+    const m = this.modo(); if (m === 'online') return this.rpc('pais_responder_evento', { p_token: t, p_evento: e, p_crianca: c, p_resposta: r });
+    if (m === 'pacote') { this.pacote.juntar({ tipo: 'evento', evento: e, crianca: c, resposta: r }); P.d.modoPacote.porEnviar = this.pacote.fila().filter(x => !x.enviadoEm).length; return { id: e + '_' + c, eventoId: e, criancaId: c, resposta: r }; }
+    return this.local.responder(t, e, c, r);
+  },
+  async atualizarPerfil(t, c, tipo, d) {
+    const m = this.modo(); if (m === 'online') return this.rpc('pais_atualizar_perfil', { p_token: t, p_crianca: c, p_tipo: tipo, p_dados: d });
+    if (m === 'pacote') { const n = this.pacote.juntar({ tipo: 'perfil', crianca: c, perfil: tipo, dados: d }); P.d.modoPacote.porEnviar = this.pacote.fila().filter(x => !x.enviadoEm).length; return { id: n.id, criancaId: c, tipo, dados: d, data: n.data, hora: n.hora, estado: 'Pendente' }; }
+    return this.local.atualizarPerfil(t, c, tipo, d);
+  },
+  async mudarPin(t, a, n) {
+    const m = this.modo(); if (m === 'online') return this.rpc('pais_mudar_pin', { p_token: t, p_atual: a, p_novo: n });
+    if (m === 'pacote') throw new Error('Para mudar o PIN, peça um PIN novo à escola (com a ligação online poderá mudá-lo aqui).');
+    return this.local.mudarPin(t, a, n);
+  },
   async sair(t) { if (this.online()) { try { await this.rpc('pais_sair', { p_token: t }); } catch (e) { } } }
 };
 
@@ -121,11 +210,21 @@ const P = {
 
   async iniciar() {
     Fonte.iniciar();
-    if (!Fonte.online()) DB.load();
+    if (Fonte.modo() === 'local') DB.load();
     this.sessao = ls.get('pais_sessao');
+    // sessão de outro modo ou de outro número: pede para entrar de novo
+    if (this.sessao) { const m = Fonte.modo(), t = String(this.sessao.token); const pk = ls.get('pais_pacote'); if ((m === 'pacote') !== t.startsWith('pacote:') || (m === 'pacote' && pk && t.slice(7) !== pk.tel)) { this.sessao = null; ls.del('pais_sessao'); } }
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.instalarEvento = e; this.render(); });
     try { if (/^https?:/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
     window.addEventListener('focus', () => this.atualizar(true));
+    // link de atualização aberto com a app já aberta
+    window.addEventListener('hashchange', () => {
+      if (!/[#&]p=\d{9}\./.test(location.hash) && !/[#&]s=/.test(location.hash)) return;
+      Fonte.iniciar();
+      const pk = ls.get('pais_pacote');
+      if (this.sessao && pk && String(this.sessao.token) !== 'pacote:' + pk.tel) { this.sessao = null; ls.del('pais_sessao'); this.d = null; }
+      if (this.sessao) { this.toast('Atualização recebida.'); this.atualizar(); } else this.render();
+    });
     setInterval(() => this.atualizar(true), 60000);
     if (this.sessao) await this.atualizar(); else this.render();
   },
@@ -159,7 +258,7 @@ const P = {
     b.disabled = true; b.textContent = 'A entrar…';
     try {
       const r = await Fonte.entrar(tel, pin);
-      this.sessao = { token: r.token, nome: r.nome, telefone: tel }; ls.set('pais_sessao', this.sessao);
+      this.sessao = { token: r.token, nome: r.nome, telefone: tel, pinHash: r.pinHash }; ls.set('pais_sessao', this.sessao);
       this.aba = 'inicio'; await this.atualizar();
     } catch (e) {
       if (e.message === 'SEM_LIGACAO') this.avisoSemLigacao();
@@ -167,6 +266,29 @@ const P = {
       b.disabled = false; b.textContent = 'Entrar';
     }
   },
+  msgOk(m) { return Fonte.modo() === 'pacote' ? 'Guardado. Falta enviar à escola: use o botão azul no topo.' : m; },
+  faixaModo() {
+    const m = Fonte.modo();
+    if (m === 'online') return '';
+    if (m === 'local') return '<div class="p-demo">Modo de demonstração: dados deste aparelho</div>';
+    const mp = this.d.modoPacote || {}, g = mp.geradoEm ? new Date(mp.geradoEm) : null;
+    const quando = g ? `${g.toLocaleDateString('pt-PT')} às ${g.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` : '';
+    let envio = '';
+    if (mp.porEnviar) {
+      envio = this.envio ? `<a class="p-btn prim" href="${esc(this.envio)}" target="_blank" rel="noopener" onclick="P.enviado()">Abrir o WhatsApp e enviar</a>`
+        : `<button class="p-btn prim" onclick="P.prepararEnvio()">📤 Enviar ${mp.porEnviar} alteração(ões) à escola</button>`;
+    }
+    return `<div class="p-pacote"><span>📅 Dados de ${esc(quando)}. Para dados mais recentes, peça à escola uma atualização.</span>${envio}</div>`;
+  },
+  async prepararEnvio() {
+    try {
+      const c = await Fonte.pacote.codigo(this.sessao.telefone, this.sessao.pinHash); if (!c) return;
+      const e = this.d.escola || {}, wa = String(e.indicativo || '244') + String(e.whatsapp || e.telefone || '').replace(/\D/g, '').slice(-9);
+      const msg = `Alterações da app dos encarregados (${this.d.encarregado.nome}). Por favor não altere o código abaixo.\n\n${c.texto}`;
+      this.envio = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`; this.render();
+    } catch (x) { this.toast(x.message, true); }
+  },
+  enviado() { setTimeout(() => { Fonte.pacote.marcarEnviado(); this.envio = null; if (this.d.modoPacote) this.d.modoPacote.porEnviar = 0; this.toast('Enviado. A escola vai registar as alterações.'); this.render(); }, 400); },
   avisoSemLigacao() {
     const el = document.getElementById('aviso-ligacao'); if (!el) return;
     el.hidden = false;
@@ -177,15 +299,15 @@ const P = {
 
   /* ---------- Ações ---------- */
   async bloquear(pid, bloq) {
-    try { const p = await Fonte.bloquear(this.sessao.token, this.filho, pid, bloq); this.d.preferencias[this.filho] = p; this.toast(bloq ? 'Bloqueado. A escola não vai vender.' : 'Desbloqueado.'); this.render(); }
+    try { const p = await Fonte.bloquear(this.sessao.token, this.filho, pid, bloq); this.d.preferencias[this.filho] = p; this.toast(this.msgOk(bloq ? 'Bloqueado. A escola não vai vender.' : 'Desbloqueado.')); this.render(); }
     catch (e) { this.toast(e.message, true); }
   },
   async guardarLimite(f) {
-    try { const p = await Fonte.limite(this.sessao.token, this.filho, Number(f.limite.value) || 0); this.d.preferencias[this.filho] = p; this.toast('Limite guardado.'); this.render(); }
+    try { const p = await Fonte.limite(this.sessao.token, this.filho, Number(f.limite.value) || 0); this.d.preferencias[this.filho] = p; this.toast(this.msgOk('Limite guardado.')); this.render(); }
     catch (e) { this.toast(e.message, true); }
   },
   async responder(ev, r) {
-    try { const d = await Fonte.responder(this.sessao.token, ev, this.filho, r); this.d.respostas = this.d.respostas.filter(x => x.id !== d.id).concat([d]); this.toast('Resposta enviada à escola.'); this.render(); }
+    try { const d = await Fonte.responder(this.sessao.token, ev, this.filho, r); this.d.respostas = this.d.respostas.filter(x => x.id !== d.id).concat([d]); this.toast(this.msgOk('Resposta enviada à escola.')); this.render(); }
     catch (e) { this.toast(e.message, true); }
   },
   async marcarLidas() {
@@ -213,7 +335,7 @@ const P = {
     try {
       const p = await Fonte.atualizarPerfil(this.sessao.token, this.filho, tipo, dados);
       this.d.pedidos = [p].concat(this.d.pedidos || []);
-      this.toast(tipo === 'autorizados' ? 'Enviado. A secretaria vai confirmar.' : 'Enviado. A ficha é atualizada em breve.');
+      this.toast(this.msgOk(tipo === 'autorizados' ? 'Enviado. A secretaria vai confirmar.' : 'Enviado. A ficha é atualizada em breve.'));
       if (tipo === 'foto') { const c = this.d.criancas.find(x => x.id === this.filho); if (c) c.foto = this.novaFoto; this.novaFoto = null; }
       this.autRows = null; this.render();
     } catch (e) { this.toast(e.message, true); b.disabled = false; }
@@ -241,14 +363,14 @@ const P = {
     const corpo = !c ? `<div class="p-vazio">Ainda não há crianças associadas ao seu número. Fale com a escola.</div>` : this['ecra_' + this.aba](c);
     app.innerHTML = `<header class="p-topo"><div class="p-escola"><span>🧸</span><div><strong>${esc(this.d.escola.nome || 'Escola')}</strong><small>Olá, ${esc((this.d.encarregado.nome || '').split(' ')[0])}</small></div></div>
         <button class="p-ic" aria-label="Atualizar" onclick="P.atualizar()">↻</button><button class="p-ic" aria-label="Conta" onclick="P.ir('conta')">👤</button></header>
-      ${Fonte.online() ? '' : '<div class="p-demo">Modo de demonstração: dados deste aparelho</div>'}
+      ${this.faixaModo()}
       ${this.d.criancas.length > 1 ? `<nav class="p-filhos">${this.d.criancas.map(x => `<button class="${x.id === this.filho ? 'ativo' : ''}" onclick="P.escolherFilho('${x.id}')">${esc(x.nome.split(' ')[0])}</button>`).join('')}</nav>` : ''}
       <main class="p-main">${corpo}</main>
       <nav class="p-abas">${abas.map(([k, i, t]) => `<button class="${k === this.aba ? 'ativo' : ''}" onclick="P.ir('${k}')"><span>${i}</span>${t}${k === 'alertas' && naoLidas ? `<b>${naoLidas}</b>` : ''}</button>`).join('')}</nav>`;
   },
   renderLogin(app) {
     const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    let nome = 'App dos encarregados'; if (!Fonte.online()) { try { nome = DB.data.config.nome; } catch (e) { } }
+    let nome = 'App dos encarregados'; if (Fonte.modo() === 'local') { try { nome = DB.data.config.nome; } catch (e) { } }
     app.innerHTML = `<div class="p-login"><form id="f-login" class="p-cartao">
       <div class="p-logo">🧸</div><h1>${esc(nome)}</h1><p>Acompanhe o seu filho: presenças, propinas, saldo do cartão, cantina e eventos.</p>
       <label>Telefone<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="9xx xxx xxx" required></label>
@@ -257,7 +379,8 @@ const P = {
       ${this.instalarEvento && !standalone ? `<button type="button" class="p-btn" onclick="P.instalarEvento.prompt()">⬇ Instalar a app</button>` : ''}
       ${iphone && !standalone ? `<p class="p-dica">No iPhone: toque em <b>Partilhar</b> e depois em <b>Adicionar ao ecrã principal</b>.</p>` : ''}
       <p id="aviso-ligacao" class="p-aviso" hidden></p>
-      ${!Fonte.online() && DB.list('acessosPais').some(a => a.telefone === '923456789') ? `<p class="p-dica">Demonstração: telefone <b>923456789</b>, PIN <b>123456</b>. O PIN verdadeiro é dado pela escola.</p>` : ''}
+      ${Fonte.modo() === 'pacote' ? `<p class="p-dica">Recebeu uma atualização da escola. Entre com o seu telefone e PIN para a ver.</p>` : ''}
+      ${Fonte.modo() === 'local' && DB.list('acessosPais').some(a => a.telefone === '923456789') ? `<p class="p-dica">Demonstração: telefone <b>923456789</b>, PIN <b>123456</b>. O PIN verdadeiro é dado pela escola.</p>` : ''}
       <p class="p-mini">Esqueceu o PIN? Peça um novo na secretaria.</p></form></div>`;
     document.getElementById('f-login').addEventListener('submit', e => { e.preventDefault(); this.entrar(e.target); });
   },

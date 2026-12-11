@@ -1,9 +1,9 @@
 /* Service worker: permite instalar a app e usá-la sem internet.
    Ao publicar uma versão nova, mude o número em VERSAO para os telemóveis atualizarem. */
-const VERSAO = 'atl-benival-v14';
+const VERSAO = 'atl-benival-v15';
 const FICHEIROS = [
   './', './index.html', './admin.html', './cantina.html', './pais.html', './css/style.css', './css/pais.css',
-  './js/versao.js', './js/db.js', './js/ui.js', './js/exportar.js', './js/sha256.js', './js/alergias.js', './js/vendor/qrcode.js', './js/nuvem.js', './js/pais.js', './js/app.js',
+  './js/versao.js', './js/db.js', './js/ui.js', './js/exportar.js', './js/sha256.js', './js/alergias.js', './js/pais-dados.js', './js/vendor/qrcode.js', './js/nuvem.js', './js/pais.js', './js/app.js',
   './js/modulos/administracao.js', './js/modulos/viaturas.js', './js/modulos/tesouraria.js', './js/modulos/caixa.js', './js/modulos/contabilidade.js', './js/modulos/estoque.js',
   './js/modulos/rh.js', './js/modulos/cartao.js', './js/modulos/cantina.js', './js/modulos/pais-escola.js', './js/modulos/site.js', './js/modulos/administrador.js',
   './site/index.html', './site/site.css', './site/site.js', './site/config.js', './manifest.json', './manifest-admin.json', './manifest-cantina.json', './manifest-pais.json',

@@ -158,25 +158,29 @@ const Adm = {
 
   // Depois de registar: mostra o cartão e o acesso do encarregado (com PIN, só desta vez)
   registoConcluido(id) {
-    const c = DB.get('criancas', id), e = c.encarregado1 || {}, tel = PaisEscola.telNorm(e.whatsapp || e.telefone);
-    let acesso = '';
-    if (tel.length === 9) {
+    const c = DB.get('criancas', id), blocos = [], vistos = new Set();
+    // acesso à app para os DOIS encarregados (cada um com o seu telefone e PIN)
+    [c.encarregado1, c.encarregado2].forEach((e, i) => {
+      if (!e || !e.nome) return;
+      const tel = PaisEscola.telNorm(e.whatsapp || e.telefone);
+      if (tel.length !== 9) { blocos.push(`<div class="acesso-enc"><h4>${UI.esc(e.nome)}</h4><p class="suave">Sem telefone válido: crie o acesso depois em Secretaria → App dos encarregados.</p></div>`); return; }
+      if (vistos.has(tel)) return; vistos.add(tel);
       const existente = DB.list('acessosPais').find(a => a.telefone === tel && a.ativo !== false);
       if (existente) {
         PaisEscola.sincronizarAcessos(); DB.save();
-        acesso = `<div class="painel-ok">${UI.esc(e.nome)} já tem acesso à app (outro filho). ${UI.esc(c.nome)} foi acrescentado(a) à app dele(a): entra com o mesmo telefone e PIN.</div>`;
-      } else {
-        const r = PaisEscola.gerarAcesso(tel);
-        acesso = r ? `<h3>📱 App do encarregado</h3><div class="pin-caixa"><small>${UI.esc(e.nome)} · telefone ${UI.esc(tel)}</small><strong>${r.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</strong><small>PIN de acesso (só é mostrado agora)</small></div>${PaisEscola.htmlCarta(r.enc, r.pin)}` : '';
-        if (r) this._msgAcesso = PaisEscola.mensagemAcesso(r.enc, r.pin);
+        blocos.push(`<div class="acesso-enc"><h4>${UI.esc(e.nome)} <small>${UI.esc(e.parentesco || '')}</small></h4><div class="painel-ok">Já usa a app (tem outro filho na creche). ${UI.esc(c.nome)} foi acrescentado(a): entra com o mesmo telefone e PIN.</div></div>`);
+        return;
       }
-    } else acesso = `<p class="nota">Sem telefone válido do encarregado: crie o acesso à app depois em Secretaria → App dos encarregados.</p>`;
-    UI.modal('Registo concluído — ' + c.nome, `<div class="painel-ok">✔ ${UI.esc(c.nome)} foi registado(a). O cartão do aluno foi criado.</div>
-      <div class="registo-grid"><div><h3>🪪 Cartão do aluno</h3>${Cartao.htmlCartao(c)}</div><div>${acesso}</div></div>`, {
-      largo: true,
-      rodape: `${this._msgAcesso && tel ? UI.btnWa(e.whatsapp || e.telefone, this._msgAcesso, 'Enviar acesso por WhatsApp') : ''}<button type="button" class="btn prim" onclick="window.print()">Imprimir cartão e carta</button>`
+      const r = PaisEscola.gerarAcesso(tel); if (!r) return;
+      blocos.push(`<div class="acesso-enc"><h4>${UI.esc(e.nome)} <small>${UI.esc(e.parentesco || (i ? 'Segundo encarregado' : 'Encarregado principal'))}</small></h4>
+        <div class="pin-caixa"><small>Telefone ${UI.esc(tel)}</small><strong>${r.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</strong><small>PIN (só é mostrado agora)</small></div>
+        <div class="acoes" style="margin-top:8px">${UI.btnWa(e.whatsapp || e.telefone, PaisEscola.mensagemAcesso(r.enc, r.pin), 'Enviar acesso por WhatsApp')}</div>
+        ${PaisEscola.htmlCarta(r.enc, r.pin)}</div>`);
     });
-    this._msgAcesso = null;
+    UI.modal('Registo concluído — ' + c.nome, `<div class="painel-ok">✔ ${UI.esc(c.nome)} foi registado(a). O cartão do aluno foi criado${blocos.length ? ' e os encarregados têm acesso à app' : ''}.</div>
+      <div class="registo-grid"><div><h3>🪪 Cartão do aluno</h3>${Cartao.htmlCartao(c)}</div><div><h3>📱 App dos encarregados</h3>${blocos.join('') || '<p class="suave">Sem encarregados com telefone.</p>'}</div></div>`, {
+      largo: true, rodape: `<button type="button" class="btn prim" onclick="window.print()">Imprimir cartão e cartas</button>`
+    });
   },
 
   verCrianca(id) {

@@ -336,3 +336,6 @@ pre.codigo { background: #0f2e2b; color: #ccfbf1; padding: 12px; border-radius: 
 @media (prefers-reduced-motion: reduce) { .ap-n { animation: none; } }
 @media (max-width: 860px) { .ap-t { display: none; } }
 .nav-alerta { background: #dc2626; color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11px; letter-spacing: 0; margin-left: 4px; }
+
+.acesso-enc { border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px; margin-bottom: 12px; }
+.acesso-enc h4 { margin-bottom: 8px; } .acesso-enc h4 small { color: var(--suave); font-weight: 400; }

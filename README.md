@@ -25,6 +25,8 @@ Cada funcionário entra com o seu utilizador e só vê a sua área. O painel ini
 - **Eventos** (*Secretaria → Eventos*): passeios, festas, reuniões, com horário, local e valor. A cobrança é criada sozinha e os pais respondem "Vai / Não vai" na app.
 - **Avisos aos pais** e **App dos encarregados** (*Secretaria*): acessos por telefone + PIN, carta com código QR para os pais.
 - **App dos encarregados** (`pais.html`): presenças, propinas, saldo e movimentos, limite diário, ementa e produtos com **bloqueio**, eventos e alertas.
+- **App dos pais sem ligação online — atualizações por WhatsApp**: em *Secretaria → App dos encarregados*, "📤 Atualização" envia ao encarregado um link com os dados dos filhos, cifrado com o PIN dele (sem o PIN não abre). O que o pai muda na app (bloqueios, limite, ficha, eventos) volta à escola por WhatsApp num código `BNV1:` que se cola em "📥 Receber alterações dos pais". Não é automático; para isso, ligue o Supabase.
+- **Dois encarregados e irmãos**: ao registar um aluno, o pai e a mãe recebem acesso (cada um com o seu PIN). Quem tem vários filhos na creche vê todos na mesma app.
 - **Ligação online** (Supabase): todos os computadores e a app dos pais com os mesmos dados. Ver **[LIGACAO-ONLINE.md](LIGACAO-ONLINE.md)**.
 
 ## Aplicações

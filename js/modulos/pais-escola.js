@@ -68,16 +68,16 @@ const PaisEscola = {
     const enc = this.encarregados(), acessos = {}; DB.list('acessosPais').forEach(a => acessos[a.telefone] = a);
     const ativos = DB.list('acessosPais').filter(a => a.ativo !== false).length;
     el.innerHTML = UI.cabecalho('App dos encarregados', 'Dê acesso aos pais: entram na app com o número de telefone e um PIN',
-      `<a class="btn" href="pais.html" target="_blank" rel="noopener">Ver a app dos pais</a><button class="btn" onclick="PaisEscola.cartaGeral()">Instruções para os pais</button>`) +
+      `<a class="btn" href="pais.html" target="_blank" rel="noopener">Ver a app dos pais</a><button class="btn" onclick="PaisEscola.cartaGeral()">Instruções para os pais</button><button class="btn" onclick="PaisEscola.receberAlteracoes()">📥 Receber alterações dos pais</button><button class="btn prim" onclick="PaisEscola.enviarATodas()">📤 Enviar atualização a todas</button>`) +
       `<div class="kpis">${UI.cartao('Encarregados com telefone', enc.length)}${UI.cartao('Com acesso ativo', ativos, '', 'verde')}${UI.cartao('Sem acesso', enc.filter(e => !acessos[e.telefone]).length, '', 'amarelo')}
         ${UI.cartao('Ligação online', Nuvem.ativa() ? 'Ligada' : 'Desligada', Nuvem.ativa() ? 'os pais veem os dados' : 'ver Configurações', Nuvem.ativa() ? 'verde' : 'vermelho')}</div>` +
-      (Nuvem.ativa() ? '' : `<div class="painel-alerta"><h3>A ligação online ainda não está ativa</h3><p>Sem ela, os pais não conseguem ver os dados no telemóvel deles. Ligue-a em <a href="#/configuracoes">Administrador → Configurações → Ligação online</a>. Pode criar os acessos já; ficam prontos para quando ligar.</p></div>`) +
+      (Nuvem.ativa() ? '' : `<div class="painel-ok" style="background:#eff6ff;color:#1e3a8a"><strong>Sem ligação online: use as atualizações por WhatsApp.</strong> Carregue em "📤 Atualização" num encarregado (ou "Enviar atualização a todas"). O pai recebe um link com os dados dos filhos, protegido pelo PIN dele. O que o pai mudar na app (bloqueios, ficha, eventos) chega-lhe por WhatsApp num código: cole-o em "📥 Receber alterações dos pais". Com a <a href="#/configuracoes">ligação online</a> tudo passa a ser automático.</div>`) +
       UI.tabela(['Encarregado', 'Telefone', 'Filhos', 'Acesso', ''], enc.map(e => {
         const a = acessos[e.telefone];
         return [`<strong>${UI.esc(e.nome)}</strong>`, UI.esc(e.telefone), e.criancas.map(id => UI.esc(Adm.nome(id))).join('<br>'),
           !a ? UI.badge('Sem acesso', 'cinza') : a.ativo === false ? UI.badge('Bloqueado', 'vermelho') : UI.badge('Ativo desde ' + UI.data(a.criadoEm), 'verde'),
           `<div class="acoes-linha">${!a ? `<button class="btn prim peq" onclick="PaisEscola.criarAcesso('${e.telefone}')">Criar acesso</button>`
-            : `<button class="btn peq" onclick="PaisEscola.criarAcesso('${e.telefone}')">Novo PIN</button><button class="btn peq ${a.ativo === false ? '' : 'perigo'}" onclick="PaisEscola.alternar('${a.id}')">${a.ativo === false ? 'Ativar' : 'Bloquear'}</button>`}</div>`];
+            : `${a.ativo === false ? '' : `<button class="btn peq prim" onclick="PaisEscola.enviarAtualizacao('${e.telefone}')">📤 Atualização</button>`}<button class="btn peq" onclick="PaisEscola.criarAcesso('${e.telefone}')">Novo PIN</button><button class="btn peq ${a.ativo === false ? '' : 'perigo'}" onclick="PaisEscola.alternar('${a.id}')">${a.ativo === false ? 'Ativar' : 'Bloquear'}</button>`}</div>`];
       }), 'Não há encarregados com telefone registado. Preencha o telefone na ficha de cada criança.') +
       `<p class="nota">O PIN só é mostrado uma vez, quando é criado. Se o encarregado o esquecer, carregue em "Novo PIN". O sistema guarda apenas um código cifrado do PIN.</p>`;
   },
@@ -113,6 +113,96 @@ const PaisEscola = {
           <li>Entre com o seu telefone ${e ? '<strong>' + UI.esc(e.telefone) + '</strong>' : ''} e o PIN${pin ? ': <strong>' + pin + '</strong>' : ' que recebeu da escola'}.</li>
           <li>Android: "Instalar aplicação". iPhone: Partilhar → "Adicionar ao ecrã principal".</li></ol></div></div></div>`;
   },
+  /* ---------- Atualizações por WhatsApp (sem ligação online) ---------- */
+  async linkPacote(tel) {
+    const pinHash = PaisDados.pinEmVigor(DB.data, tel), d = PaisDados.montar(DB.data, tel, true);
+    if (!pinHash || !d) throw new Error('Este encarregado não tem acesso ativo.');
+    d.geradoEm = new Date().toISOString();
+    const cif = await Pacote.cifrar(d, pinHash, tel);
+    return { link: this.linkApp().split('#')[0] + '#p=' + tel + '.' + cif, d };
+  },
+  mensagemPacote(e, link) {
+    const cfg = DB.data.config, agora = `${UI.data(Util.hoje())} às ${Util.agora()}`;
+    return `${cfg.nome}: atualização da app dos encarregados (${agora}).\n\nAbra o link e entre com o seu telefone e PIN:\n${link}`;
+  },
+  async enviarAtualizacao(tel) {
+    const e = this.encarregados().find(x => x.telefone === tel) || { nome: '', whatsapp: tel, criancas: [] };
+    UI.modal('Atualização para ' + e.nome, '<p>A preparar…</p>', {});
+    try {
+      const { link } = await this.linkPacote(tel), msg = this.mensagemPacote(e, link);
+      UI.modal('Atualização para ' + e.nome, `<p>Dados de <strong>${UI.esc(e.criancas.map(id => Adm.nome(id)).join(' e '))}</strong> até agora (${UI.data(Util.hoje())} ${Util.agora()}): presenças, propinas, saldo, ementa, eventos e avisos.</p>
+        <p class="nota">O link vai protegido: só abre com o telefone e o PIN do encarregado. Tamanho: ${Math.round(link.length / 1000)} mil caracteres.</p>
+        <textarea id="link-pacote" rows="3" style="width:100%;font-size:12px" readonly>${UI.esc(link)}</textarea>`, {
+        rodape: `<button type="button" class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('link-pacote').value).then(()=>UI.toast('Link copiado.'))">Copiar link</button>${UI.btnWa(e.whatsapp || tel, msg, 'Enviar por WhatsApp')}`
+      });
+    } catch (x) { UI.fechar(); UI.toast(x.message, 'erro'); }
+  },
+  async enviarATodas() {
+    const ativos = DB.list('acessosPais').filter(a => a.ativo !== false && (a.criancaIds || []).length);
+    if (!ativos.length) { UI.toast('Ainda não há encarregados com acesso. Crie os acessos primeiro.', 'erro'); return; }
+    UI.modal('Enviar atualização a todas as famílias', `<p>A preparar ${ativos.length} atualização(ões)…</p>`, {});
+    const linhas = [];
+    for (const a of ativos) {
+      const e = this.encarregados().find(x => x.telefone === a.telefone) || { nome: a.nome, whatsapp: a.telefone, criancas: a.criancaIds };
+      try { const { link } = await this.linkPacote(a.telefone); linhas.push([UI.esc(e.nome), UI.esc(e.criancas.map(id => Adm.nome(id)).join(', ')), UI.btnWa(e.whatsapp || a.telefone, this.mensagemPacote(e, link), 'Enviar')]); }
+      catch (x) { linhas.push([UI.esc(e.nome), '', UI.badge('Erro', 'vermelho')]); }
+    }
+    UI.modal('Enviar atualização a todas as famílias', `<p class="nota">Carregue em "Enviar" em cada família: abre o WhatsApp com a mensagem pronta; carregue em enviar no WhatsApp e volte aqui para a seguinte.</p>` +
+      UI.tabela(['Encarregado', 'Filhos', ''], linhas), { largo: true });
+  },
+  receberAlteracoes() {
+    UI.modal('Receber alterações dos pais', `<p>Cole aqui a mensagem que o encarregado enviou por WhatsApp (pode colar várias de uma vez). O código começa por <code>BNV1:</code>.</p>
+      <textarea name="_codigos" rows="7" style="width:100%" placeholder="Cole a mensagem aqui"></textarea>`, {
+      botao: 'Importar alterações',
+      onSubmit: (d, f) => { this.importarAlteracoes(f.elements._codigos.value); return false; }
+    });
+  },
+  async importarAlteracoes(texto) {
+    const codigos = [...String(texto).matchAll(/BNV1:(\d{9})\.([nz]\.[A-Za-z0-9_-]+)/g)];
+    if (!codigos.length) { UI.toast('Não encontrei nenhum código BNV1 na mensagem.', 'erro'); return; }
+    const cfg = DB.data.config; cfg.codigosPais = cfg.codigosPais || [];
+    const res = [];
+    for (const [, tel, cif] of codigos) {
+      const id = sha256(cif).slice(0, 16), a = DB.list('acessosPais').find(x => x.telefone === tel);
+      if (cfg.codigosPais.includes(id)) { res.push([UI.esc(tel), UI.badge('Já tinha sido importado', 'cinza')]); continue; }
+      if (!a || a.ativo === false) { res.push([UI.esc(tel), UI.badge('Encarregado sem acesso', 'vermelho')]); continue; }
+      let p;
+      try { p = await Pacote.decifrar(cif, PaisDados.pinEmVigor(DB.data, tel), tel); }
+      catch (x) { res.push([UI.esc(a.nome), UI.badge('Código inválido (o PIN mudou?)', 'vermelho')]); continue; }
+      const feitos = this.aplicarAcoes(a, p.acoes || []);
+      cfg.codigosPais.push(id); cfg.codigosPais = cfg.codigosPais.slice(-300);
+      res.push([UI.esc(a.nome), feitos.length ? feitos.map(t => UI.esc(t)).join('<br>') : 'Sem alterações']);
+    }
+    this.processarPedidos();
+    DB.save();
+    UI.modal('Alterações recebidas', UI.tabela(['Encarregado', 'O que foi aplicado'], res) + (this.pendentesAutorizados().length ? `<p class="nota">Há pedidos de autorizados a recolher à espera de confirmação em <a href="#/pedidosPais" onclick="UI.fechar()">Fichas dos pais</a>.</p>` : ''), { largo: true });
+    App.render();
+  },
+  // mesmas regras das funções pais_* da base de dados online
+  aplicarAcoes(a, acoes) {
+    const ok = cid => (a.criancaIds || []).includes(cid), feitos = [];
+    const prefs = cid => { let p = DB.get('preferenciasPais', cid); if (!p) { p = { id: cid, bloqueados: [], limiteDiario: 0 }; DB.data.preferenciasPais.push(p); } if (!Array.isArray(p.bloqueados)) p.bloqueados = []; return p; };
+    (Array.isArray(acoes) ? acoes : []).slice(0, 100).forEach(x => {
+      if (!x || !ok(x.crianca)) return;
+      const nome = Adm.nome(x.crianca);
+      if (x.tipo === 'bloquear' && typeof x.produto === 'string') {
+        const p = prefs(x.crianca); p.bloqueados = p.bloqueados.filter(i => i !== x.produto); if (x.bloquear) p.bloqueados.push(x.produto);
+        const pr = DB.get('produtos', x.produto) || DB.get('ementa', x.produto);
+        feitos.push(`${nome}: ${x.bloquear ? 'bloqueou' : 'desbloqueou'} ${pr ? (pr.nome || pr.prato) : 'um produto'}`);
+      } else if (x.tipo === 'limite') {
+        prefs(x.crianca).limiteDiario = Math.max(0, Number(x.valor) || 0); feitos.push(`${nome}: limite diário ${UI.num(x.valor)}`);
+      } else if (x.tipo === 'evento' && ['Vai', 'Não vai'].includes(x.resposta) && DB.get('eventos', x.evento)) {
+        const id = x.evento + '_' + x.crianca, r = { id, eventoId: x.evento, criancaId: x.crianca, resposta: x.resposta, data: Util.hoje(), por: a.nome }, i = DB.data.respostasEventos.findIndex(y => y.id === id);
+        if (i >= 0) DB.data.respostasEventos[i] = r; else DB.data.respostasEventos.push(r);
+        feitos.push(`${nome}: ${x.resposta} — "${DB.get('eventos', x.evento).titulo}"`);
+      } else if (x.tipo === 'perfil' && ['saude', 'seguro', 'autorizados', 'foto', 'site'].includes(x.perfil) && JSON.stringify(x.dados || {}).length < 80000) {
+        DB.data.pedidosPerfil.push({ id: Util.uid(), criancaId: x.crianca, tipo: x.perfil, dados: x.dados, por: a.nome, telefone: a.telefone, data: Util.hoje(), hora: Util.agora(), estado: 'Pendente' });
+        feitos.push(`${nome}: ficha — ${{ saude: 'saúde', seguro: 'seguro', autorizados: 'autorizados a recolher (confirmar)', foto: 'foto', site: 'publicação no site' }[x.perfil]}`);
+      }
+    });
+    return feitos;
+  },
+
   cartaGeral() { UI.modal('Instruções para os pais', this.htmlCarta(null, null), { largo: true, rodape: `<button type="button" class="btn prim" onclick="window.print()">Imprimir</button>` }); },
   alternar(id) { const a = DB.get('acessosPais', id); a.ativo = a.ativo === false; DB.save(); UI.toast(a.ativo ? 'Acesso ativado.' : 'Acesso bloqueado.'); App.render(); },
 
