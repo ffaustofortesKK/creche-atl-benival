@@ -7,6 +7,15 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
 const hoje = () => Util.hoje();
+const fotoOk = f => typeof f === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 80000;
+const avatar = c => fotoOk(c.foto) ? `<img class="p-avatar" src="${c.foto}" alt="">` : `<div class="p-avatar">${esc(c.nome.charAt(0))}</div>`;
+// reduz a foto para 160×160 (JPEG) antes de enviar
+const reduzirFoto = ficheiro => new Promise((ok, erro) => {
+  if (!ficheiro || !/^image\//.test(ficheiro.type)) return erro(new Error('Escolha uma fotografia.'));
+  const r = new FileReader();
+  r.onload = () => { const img = new Image(); img.onload = () => { const l = Math.min(img.width, img.height), cv = document.createElement('canvas'); cv.width = cv.height = 160; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160); g.drawImage(img, (img.width - l) / 2, (img.height - l) / 2, l, l, 0, 0, 160, 160); ok(cv.toDataURL('image/jpeg', 0.75)); }; img.onerror = () => erro(new Error('Imagem inválida.')); img.src = r.result; };
+  r.onerror = () => erro(new Error('Não foi possível ler a imagem.')); r.readAsDataURL(ficheiro);
+});
 const dataPt = d => d ? d.split('-').reverse().join('/') : '—';
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -79,7 +88,7 @@ const Fonte = {
       if (i >= 0) DB.data.respostasEventos[i] = d; else DB.data.respostasEventos.push(d); DB.save(); return d;
     },
     atualizarPerfil(token, cid, tipo, dados) {
-      this.filho(token, cid); if (!['saude', 'seguro', 'autorizados'].includes(tipo)) throw new Error('Tipo inválido');
+      this.filho(token, cid); if (!['saude', 'seguro', 'autorizados', 'foto', 'site'].includes(tipo)) throw new Error('Tipo inválido');
       const a = DB.list('acessosPais').find(x => x.telefone === this.tel(token));
       const d = { id: Util.uid(), criancaId: cid, tipo, dados, por: a.nome, telefone: a.telefone, data: hoje(), hora: Util.agora(), estado: 'Pendente' };
       DB.data.pedidosPerfil.push(d); DB.save(); return d;
@@ -180,6 +189,8 @@ const P = {
     const tipo = f.dataset.tipo, el = f.elements, txt = n => (el[n] ? el[n].value.trim() : '');
     let dados;
     if (tipo === 'saude') dados = { tipoSanguineo: txt('tipoSanguineo'), alergias: txt('alergias'), medicacao: txt('medicacao'), doencas: txt('doencas'), hospital: txt('hospital'), contactoEmergencia: txt('contactoEmergencia'), vacinas: !!(el.vacinas && el.vacinas.checked) };
+    else if (tipo === 'foto') { if (!this.novaFoto) { this.toast('Escolha primeiro a foto.', true); return; } dados = { foto: this.novaFoto }; }
+    else if (tipo === 'site') { const v = f.querySelector('input[name="site"]:checked'); if (!v) { this.toast('Escolha Sim ou Não.', true); return; } dados = { autorizaSite: v.value === 'sim' }; }
     else if (tipo === 'seguro') dados = { tem: !!el.tem.checked, seguradora: txt('seguradora'), apolice: txt('apolice'), cobertura: txt('cobertura'), validade: txt('validade'), contacto: txt('contacto') };
     else {
       const linhas = this.lerAutorizados();
@@ -191,6 +202,7 @@ const P = {
       const p = await Fonte.atualizarPerfil(this.sessao.token, this.filho, tipo, dados);
       this.d.pedidos = [p].concat(this.d.pedidos || []);
       this.toast(tipo === 'autorizados' ? 'Enviado. A secretaria vai confirmar.' : 'Enviado. A ficha é atualizada em breve.');
+      if (tipo === 'foto') { const c = this.d.criancas.find(x => x.id === this.filho); if (c) c.foto = this.novaFoto; this.novaFoto = null; }
       this.autRows = null; this.render();
     } catch (e) { this.toast(e.message, true); b.disabled = false; }
   },
@@ -247,7 +259,7 @@ const P = {
     const ev = this.d.eventos.filter(e => e.data >= h && (!e.turmas || !e.turmas.length || e.turmas.includes(c.turma))).slice(0, 2);
     const hist = this.d.presencas.filter(x => x.criancaId === c.id).slice(0, 15);
     const ementa = this.d.ementa.filter(e => e.data === h);
-    return `<section class="p-cartao p-crianca"><div class="p-avatar">${esc(c.nome.charAt(0))}</div><div><h2>${esc(c.nome)}</h2><p>${esc(c.turma || '')}${c.cartao ? ' · Cartão ' + esc(c.cartao) : ''}</p>${c.alergias ? `<span class="p-tag vermelho">Alergia: ${esc(c.alergias)}</span>` : ''}</div></section>
+    return `<section class="p-cartao p-crianca">${avatar(c)}<div><h2>${esc(c.nome)}</h2><p>${esc(c.turma || '')}${c.cartao ? ' · Cartão ' + esc(c.cartao) : ''}</p>${c.alergias ? `<span class="p-tag vermelho">Alergia: ${esc(c.alergias)}</span>` : ''}</div></section>
       <section class="p-cartao p-hoje ${p && p.entrada && !p.saida ? 'dentro' : ''}"><small>Hoje, ${esc(diaPt(h))}</small>
         <strong>${!p || !p.entrada ? 'Ainda não entrou na escola' : !p.saida ? 'Está na escola' : 'Já saiu da escola'}</strong>
         <div class="p-linhas"><div><span>Entrada</span><b>${esc(p && p.entrada || '—')}</b></div><div><span>Saída</span><b>${esc(p && p.saida || '—')}</b></div></div></section>
@@ -330,6 +342,16 @@ const P = {
     const SANGUE = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
     return `<button class="p-voltar" onclick="P.autRows=null;P.ir('inicio')">‹ Voltar</button>
       <section class="p-cartao"><h3>📋 Ficha de ${esc(c.nome)}</h3><p class="p-suave">Mantenha estes dados atualizados. A escola usa-os em caso de urgência e à saída.</p></section>
+      <form class="p-cartao p-form" id="f-ficha-foto" data-tipo="foto"><h3>📷 Foto</h3>${estado('foto')}
+        <div class="p-foto-linha"><div id="p-foto-previa">${avatar(this.novaFoto ? { ...c, foto: this.novaFoto } : c)}</div>
+        <label class="p-btn">Escolher foto<input type="file" accept="image/*" id="p-foto-ficheiro" hidden></label></div>
+        <p class="p-suave">Use uma foto recente, de frente. Aparece no cartão e ajuda a escola a identificar ${esc(c.nome.split(' ')[0])}.</p>
+        <button class="p-btn prim" type="submit">Enviar foto</button></form>
+      <form class="p-cartao p-form" id="f-ficha-site" data-tipo="site"><h3>🌐 Publicação no site</h3>${estado('site')}
+        <p class="p-suave">Autoriza que o nome (primeiro nome e inicial) e fotos de ${esc(c.nome.split(' ')[0])} apareçam no site da escola, por exemplo no quadro de honra ou na galeria?</p>
+        <label class="p-check"><input type="radio" name="site" value="sim" ${c.autorizaSite === true ? 'checked' : ''}> Sim, autorizo</label>
+        <label class="p-check"><input type="radio" name="site" value="nao" ${c.autorizaSite === false ? 'checked' : ''}> Não autorizo</label>
+        <button class="p-btn prim" type="submit">Guardar escolha</button></form>
       <form class="p-cartao p-form" id="f-ficha-saude" data-tipo="saude"><h3>❤️ Saúde</h3>${estado('saude')}
         <label>Tipo sanguíneo<select name="tipoSanguineo">${SANGUE.map(x => `<option ${x === (s.tipoSanguineo || '') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label>Alergias<input name="alergias" value="${v('alergias', s)}" placeholder="Ex.: amendoim, lactose, penicilina"></label>
@@ -365,6 +387,11 @@ const P = {
 };
 
 // formulários das abas (delegação)
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'p-foto-ficheiro') return;
+  try { P.novaFoto = await reduzirFoto(e.target.files[0]); document.getElementById('p-foto-previa').innerHTML = `<img class="p-avatar" src="${P.novaFoto}" alt="">`; }
+  catch (x) { P.toast(x.message, true); }
+});
 document.addEventListener('submit', e => {
   if (e.target.id === 'f-limite') { e.preventDefault(); P.guardarLimite(e.target); }
   if (e.target.id === 'f-pin') { e.preventDefault(); P.mudarPin(e.target); }

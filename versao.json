@@ -1,10 +1,11 @@
 {
-  "versao": "2026.12.11.5",
+  "versao": "2026.12.11.6",
   "data": "2026-12-11",
   "notas": [
-    "Botão de atualização no Administrador para todos os programas",
-    "Alergias: a cantina recusa produtos e pratos a que a criança é alérgica e avisa os pais",
-    "Cantina: registo de produtos (bebidas, refeições, sobremesas…)",
-    "App dos pais: ficha do aluno (saúde, seguro, autorizados a recolher)"
+    "Site da creche (atividades, mapa, contactos, novidades, galeria, quadro de honra, festa, sugestões e reclamações)",
+    "Ao registar um aluno: cartão e acesso do encarregado à app criados logo",
+    "Foto do aluno (escola e pais) no cartão, posto de entrada e cantina",
+    "Autorização de publicação no site na matrícula e na app dos pais",
+    "Tesouraria: símbolo com o número de alunos com propinas em atraso"
   ]
 }

@@ -147,7 +147,8 @@ begin
                  'dataNasc', dados ->> 'dataNasc', 'cartao', dados -> 'cartao' ->> 'codigo', 'alergias', dados -> 'saude' ->> 'alergias',
                  'transporte', coalesce((dados -> 'transporte' ->> 'usa')::boolean, false),
                  'saude', coalesce(dados -> 'saude', '{}'::jsonb), 'seguro', coalesce(dados -> 'seguro', '{}'::jsonb),
-                 'autorizados', coalesce(dados ->> 'autorizados', '')) order by dados ->> 'nome')
+                 'autorizados', coalesce(dados ->> 'autorizados', ''), 'foto', coalesce(dados ->> 'foto', ''),
+                 'autorizaSite', dados -> 'autorizaSite') order by dados ->> 'nome')
                from public.registos where colecao = 'criancas' and not apagado and v_ids ? id), '[]'::jsonb),
     'cobrancas', coalesce((select jsonb_agg(dados order by dados ->> 'vencimento' desc) from public.registos
                where colecao = 'cobrancas' and not apagado and v_ids ? (dados ->> 'criancaId')
@@ -266,8 +267,9 @@ language plpgsql security definer set search_path = public as $$
 declare v_tel text := public._pais_sessao(p_token); d jsonb; v_agora timestamp := now() at time zone 'Africa/Luanda';
 begin
   perform public._pais_verificar_filho(v_tel, p_crianca);
-  if p_tipo not in ('saude', 'seguro', 'autorizados') then raise exception 'TIPO_INVALIDO'; end if;
-  if p_dados is null or length(p_dados::text) > 6000 then raise exception 'DADOS_INVALIDOS'; end if;
+  if p_tipo not in ('saude', 'seguro', 'autorizados', 'foto', 'site') then raise exception 'TIPO_INVALIDO'; end if;
+  if p_dados is null or length(p_dados::text) > (case when p_tipo = 'foto' then 80000 else 6000 end) then raise exception 'DADOS_INVALIDOS'; end if;
+  if p_tipo = 'foto' and coalesce(p_dados ->> 'foto', '') !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' then raise exception 'FOTO_INVALIDA'; end if;
   d := jsonb_build_object('id', gen_random_uuid()::text, 'criancaId', p_crianca, 'tipo', p_tipo, 'dados', p_dados,
          'por', public._pais_acesso(v_tel) ->> 'nome', 'telefone', v_tel,
          'data', to_char(v_agora, 'YYYY-MM-DD'), 'hora', to_char(v_agora, 'HH24:MI'), 'estado', 'Pendente');
@@ -276,13 +278,70 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 5) Permissões: os pais (anon) só podem chamar as funções pais_*
+-- 5) Site público da creche
+--    site_dados: só o conteúdo marcado como publicado (sem dados de alunos).
+--    site_mensagem: sugestões e reclamações do site entram na caixa de reclamações.
 -- ---------------------------------------------------------------------
-revoke all on public.registos, public.sessoes_pais, public.tentativas_pais, public.contas_escola from anon;
+create table if not exists public.site_envios (id bigserial primary key, telefone text, criado_em timestamptz not null default now());
+alter table public.site_envios enable row level security;
+
+create or replace function public.site_dados() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'escola', (select jsonb_build_object('nome', dados ->> 'nome', 'telefone', dados ->> 'telefone', 'whatsapp', dados ->> 'whatsapp',
+                 'email', dados ->> 'email', 'morada', dados ->> 'morada', 'indicativo', dados ->> 'indicativo')
+               from public.registos where colecao = 'config' and id = 'config'),
+    'site', (select dados from public.registos where colecao = 'siteConteudo' and id = 'site-config' and not apagado),
+    'itens', coalesce((select jsonb_agg(dados - 'autorizado' - 'criancaId' order by dados ->> 'tipo', coalesce(dados ->> 'ordem', '0'), dados ->> 'data' desc)
+               from public.registos where colecao = 'siteConteudo' and id <> 'site-config' and not apagado
+                 and coalesce((dados ->> 'publicado')::boolean, false)), '[]'::jsonb),
+    'eventos', coalesce((select jsonb_agg(jsonb_build_object('titulo', dados ->> 'titulo', 'tipo', dados ->> 'tipo', 'data', dados ->> 'data',
+                 'horaInicio', dados ->> 'horaInicio', 'local', dados ->> 'local') order by dados ->> 'data')
+               from public.registos where colecao = 'eventos' and not apagado and coalesce((dados ->> 'noSite')::boolean, false)
+                 and dados ->> 'data' >= to_char(current_date, 'YYYY-MM-DD')), '[]'::jsonb));
+$$;
+
+create or replace function public.site_mensagem(p_tipo text, p_nome text, p_telefone text, p_assunto text, p_texto text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_tel text := left(regexp_replace(coalesce(p_telefone, ''), '[^0-9+ ]', '', 'g'), 20); d jsonb; v_agora timestamp := now() at time zone 'Africa/Luanda';
+begin
+  if p_tipo not in ('Sugestão', 'Reclamação') then return jsonb_build_object('erro', 'Tipo inválido.'); end if;
+  if length(trim(coalesce(p_nome, ''))) < 2 or length(trim(coalesce(p_texto, ''))) < 5 then return jsonb_build_object('erro', 'Escreva o seu nome e a mensagem.'); end if;
+  -- limites contra abusos: 3 mensagens por telefone por hora e 60 por hora no total
+  if (select count(*) from public.site_envios where criado_em > now() - interval '1 hour') >= 60
+     or (v_tel <> '' and (select count(*) from public.site_envios where telefone = v_tel and criado_em > now() - interval '1 hour') >= 3) then
+    return jsonb_build_object('erro', 'Recebemos muitas mensagens. Tente mais tarde ou ligue-nos.');
+  end if;
+  insert into public.site_envios (telefone) values (v_tel);
+  d := jsonb_build_object('id', 'site_' || gen_random_uuid()::text, 'data', to_char(v_agora, 'YYYY-MM-DD'), 'encarregado', left(trim(p_nome), 100),
+         'telefone', v_tel, 'canal', 'Site', 'tipoMensagem', p_tipo, 'assunto', left(coalesce(nullif(trim(p_assunto), ''), p_tipo), 150),
+         'descricao', left(trim(p_texto), 2000), 'estado', 'Aberta', 'resposta', '');
+  insert into public.registos (colecao, id, dados, apagado) values ('reclamacoes', d ->> 'id', d, false);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Fotos da galeria e das novidades (pasta pública "site" no Storage do Supabase)
+do $$ begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'buckets') then
+    insert into storage.buckets (id, name, public) values ('site', 'site', true) on conflict (id) do nothing;
+    execute 'drop policy if exists site_escola_insere on storage.objects';
+    execute 'drop policy if exists site_escola_altera on storage.objects';
+    execute 'drop policy if exists site_escola_apaga on storage.objects';
+    execute 'create policy site_escola_insere on storage.objects for insert to authenticated with check (bucket_id = ''site'' and public.e_escola())';
+    execute 'create policy site_escola_altera on storage.objects for update to authenticated using (bucket_id = ''site'' and public.e_escola())';
+    execute 'create policy site_escola_apaga on storage.objects for delete to authenticated using (bucket_id = ''site'' and public.e_escola())';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 6) Permissões: os pais (anon) só podem chamar as funções pais_*
+-- ---------------------------------------------------------------------
+revoke all on public.registos, public.sessoes_pais, public.tentativas_pais, public.contas_escola, public.site_envios from anon;
 revoke execute on all functions in schema public from public, anon;
 grant execute on function public.e_escola() to authenticated;
 grant execute on function public.pais_entrar(text, text), public.pais_sair(uuid), public.pais_dados(uuid),
   public.pais_bloquear(uuid, text, text, boolean), public.pais_limite(uuid, text, numeric),
   public.pais_marcar_lidas(uuid, text[]), public.pais_responder_evento(uuid, text, text, text),
-  public.pais_mudar_pin(uuid, text, text), public.pais_atualizar_perfil(uuid, text, text, jsonb) to anon, authenticated;
+  public.pais_mudar_pin(uuid, text, text), public.pais_atualizar_perfil(uuid, text, text, jsonb),
+  public.site_dados(), public.site_mensagem(text, text, text, text, text) to anon, authenticated;
 grant select, insert, update, delete on public.registos to authenticated;

@@ -54,16 +54,20 @@ const Cartao = {
       this.emitir(c); DB.save(); UI.toast('Novo cartão criado. Imprima-o.'); App.render(); this.imprimir([id]);
     }, 'Criar cartão novo');
   },
+  htmlCartao(c) {
+    const cfg = DB.data.config, ano = Util.hoje().slice(0, 4);
+    return `<div class="cartao-aluno">
+        <div class="ca-topo"><span>🧸</span><div><strong>${UI.esc(cfg.nome)}</strong><small>Cartão do aluno · ${ano}/${Number(ano) + 1}</small></div></div>
+        <div class="ca-corpo"><div class="ca-qr">${QR.svg(this.conteudoQR(c), 104, 'M')}</div>
+          <div class="ca-dados">${UI.fotoValida(c.foto) ? `<img class="ca-foto" src="${c.foto}" alt="">` : ''}<strong>${UI.esc(c.nome)}</strong><span>${UI.esc(c.turma || '')}</span><code>${UI.esc(c.cartao.codigo)}</code>
+          ${c.saude?.alergias ? `<small class="txt-vermelho">Alergia: ${UI.esc(c.saude.alergias)}</small>` : ''}</div></div>
+        <div class="ca-rodape">${UI.esc(cfg.telefone || '')}</div></div>`;
+  },
   imprimir(ids) {
     const cfg = DB.data.config, ano = Util.hoje().slice(0, 4);
     const cs = DB.list('criancas').filter(c => c.ativo && c.cartao && (!ids || ids.includes(c.id))).sort((a, b) => a.nome.localeCompare(b.nome));
     if (!cs.length) { UI.toast('Não há cartões para imprimir. Crie-os primeiro.', 'erro'); return; }
-    UI.modal('Cartões dos alunos', `<div class="cartoes-folha">${cs.map(c => `<div class="cartao-aluno">
-        <div class="ca-topo"><span>🧸</span><div><strong>${UI.esc(cfg.nome)}</strong><small>Cartão do aluno · ${ano}/${Number(ano) + 1}</small></div></div>
-        <div class="ca-corpo"><div class="ca-qr">${QR.svg(this.conteudoQR(c), 104, 'M')}</div>
-          <div class="ca-dados"><strong>${UI.esc(c.nome)}</strong><span>${UI.esc(c.turma || '')}</span><code>${UI.esc(c.cartao.codigo)}</code>
-          ${c.saude?.alergias ? `<small class="txt-vermelho">Alergia: ${UI.esc(c.saude.alergias)}</small>` : ''}</div></div>
-        <div class="ca-rodape">${UI.esc(cfg.telefone || '')}</div></div>`).join('')}</div>`, {
+    UI.modal('Cartões dos alunos', `<div class="cartoes-folha">${cs.map(c => this.htmlCartao(c)).join('')}</div>`, {
       largo: true, rodape: `<button type="button" class="btn prim" onclick="window.print()">Imprimir</button>`
     });
   },
@@ -124,7 +128,7 @@ const Cartao = {
     el.innerHTML = UI.cabecalho('Posto de entrada', 'Passe o cartão do aluno para registar a entrada e a saída. Os pais recebem o aviso na app.',
       `<select onchange="Cartao.modoPosto=this.value;App.render()">${[['auto', 'Automático (entrada, depois saída)'], ['entrada', 'Só entradas'], ['saida', 'Só saídas']].map(([v, l]) => `<option value="${v}" ${v === this.modoPosto ? 'selected' : ''}>${l}</option>`).join('')}</select>`) +
       this.leitorHtml('Cartao.registarPorCartao', 'Leitor do cartão') +
-      (f ? `<div class="posto-feedback ${f.cor}"><div class="pf-tipo">${UI.esc(f.tipo)}</div><div class="pf-nome">${UI.esc(f.nome)}</div><div class="pf-info">${UI.esc(f.info)}</div>${f.alerta ? `<div class="pf-alerta">${UI.esc(f.alerta)}</div>` : ''}</div>`
+      (f ? `<div class="posto-feedback ${f.cor}">${f.criancaId ? UI.avatar(DB.get('criancas', f.criancaId), 'avatar pf-foto') : ''}<div class="pf-tipo">${UI.esc(f.tipo)}</div><div class="pf-nome">${UI.esc(f.nome)}</div><div class="pf-info">${UI.esc(f.info)}</div>${f.alerta ? `<div class="pf-alerta">${UI.esc(f.alerta)}</div>` : ''}</div>`
         : `<div class="posto-feedback espera"><div class="pf-tipo">À espera do cartão…</div><div class="pf-info">${UI.data(h)}</div></div>`) +
       `<h3 class="sub">Registos de hoje com o cartão</h3>` +
       UI.tabela(['Hora', 'Aluno', 'Turma', 'Registo'], regs.map(r => { const c = DB.get('criancas', r.c) || {}; return [`<strong>${UI.esc(r.hora)}</strong>`, UI.esc(c.nome || ''), UI.esc(c.turma || ''), UI.badge(r.tipo, r.tipo === 'Entrada' ? 'verde' : 'azul')]; }), 'Ainda não há registos com o cartão hoje.');
@@ -134,7 +138,7 @@ const Cartao = {
     if (!c) return;
     const agora = Date.now(), h = Util.hoje(), hora = Util.agora();
     if (this.ultimaLeitura[c.id] && agora - this.ultimaLeitura[c.id] < 60000) {
-      this.feedback = { cor: 'cinza', tipo: 'Cartão já lido', nome: c.nome, info: 'Leitura repetida há menos de 1 minuto. Ignorada.' };
+      this.feedback = { criancaId: c.id, cor: 'cinza', tipo: 'Cartão já lido', nome: c.nome, info: 'Leitura repetida há menos de 1 minuto. Ignorada.' };
       this.som(false); App.render(); return;
     }
     this.ultimaLeitura[c.id] = agora;
@@ -145,16 +149,16 @@ const Cartao = {
       Object.assign(p, { entrada: hora, entreguePor: 'Cartão do aluno', viaCartao: true, registadoPor: App.user.nome });
       DB.save();
       Notif.criar(c.id, 'entrada', 'Entrada na escola', `${c.nome} entrou na escola às ${hora}.`);
-      this.feedback = { cor: 'verde', tipo: 'ENTRADA', nome: c.nome, info: `${c.turma || ''} · ${hora}`, alerta };
+      this.feedback = { criancaId: c.id, cor: 'verde', tipo: 'ENTRADA', nome: c.nome, info: `${c.turma || ''} · ${hora}`, alerta };
       this.som(true);
     } else if (this.modoPosto !== 'entrada' && p && p.entrada && !p.saida) {
       Object.assign(p, { saida: hora, recolhidoPor: 'Cartão do aluno', saidaCartao: true, registadoPor: App.user.nome });
       DB.save();
       Notif.criar(c.id, 'saida', 'Saída da escola', `${c.nome} saiu da escola às ${hora}.`);
-      this.feedback = { cor: 'azul', tipo: 'SAÍDA', nome: c.nome, info: `${c.turma || ''} · ${hora} · Autorizados: ${Adm.autorizados(c).join(', ') || '—'}` };
+      this.feedback = { criancaId: c.id, cor: 'azul', tipo: 'SAÍDA', nome: c.nome, info: `${c.turma || ''} · ${hora} · Autorizados: ${Adm.autorizados(c).join(', ') || '—'}` };
       this.som(true);
     } else {
-      this.feedback = { cor: 'amarelo', tipo: p && p.saida ? 'Já saiu hoje' : 'Já entrou hoje', nome: c.nome, info: p ? `Entrada ${p.entrada || '—'} · Saída ${p.saida || '—'}` : '' };
+      this.feedback = { criancaId: c.id, cor: 'amarelo', tipo: p && p.saida ? 'Já saiu hoje' : 'Já entrou hoje', nome: c.nome, info: p ? `Entrada ${p.entrada || '—'} · Saída ${p.saida || '—'}` : '' };
       this.som(false);
     }
     App.render();
@@ -183,7 +187,7 @@ const Cartao = {
       const itens = Object.entries(this.carrinho).map(([id, q]) => ({ p: this.item(id), q })).filter(x => x.p);
       const total = itens.reduce((s, x) => s + x.q * Number(x.p.precoVenda), 0);
       painel = `<div class="venda-grid"><div>
-          <div class="venda-aluno"><div class="avatar">${UI.esc(c.nome.charAt(0))}</div><div><strong>${UI.esc(c.nome)}</strong><span>${UI.esc(c.turma || '')}</span>
+          <div class="venda-aluno">${UI.avatar(c)}<div><strong>${UI.esc(c.nome)}</strong><span>${UI.esc(c.turma || '')}</span>
             ${c.saude?.alergias ? `<span class="badge vermelho">Alergia: ${UI.esc(c.saude.alergias)}</span>` : ''}</div>
             <div class="venda-saldo"><small>Saldo</small><strong class="${saldo <= 0 ? 'txt-vermelho' : ''}">${UI.money(saldo)}</strong>${lim ? `<small>Limite diário ${UI.money(lim)} · gasto hoje ${UI.money(gasto)}</small>` : ''}</div>
             <button class="btn peq" onclick="Cartao.vendaCrianca=null;Cartao.carrinho={};App.render()">Trocar aluno</button></div>

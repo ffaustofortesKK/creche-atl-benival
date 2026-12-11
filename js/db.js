@@ -36,7 +36,7 @@ const DB = {
   KEY: 'creche_gestao_v1',
   COLECOES: ['users', 'criancas', 'presencas', 'rotas', 'reclamacoes', 'cobrancas', 'faturas',
     'despesas', 'produtos', 'movimentos', 'funcionarios', 'ausencias', 'salarios', 'viaturas', 'manutencoes', 'presencasFunc', 'saidasCaixa', 'reforcosCaixa',
-    'movimentosCarteira', 'preferenciasPais', 'acessosPais', 'pinsPais', 'eventos', 'respostasEventos', 'notificacoes', 'ementa', 'pedidosPerfil'],
+    'movimentosCarteira', 'preferenciasPais', 'acessosPais', 'pinsPais', 'eventos', 'respostasEventos', 'notificacoes', 'ementa', 'pedidosPerfil', 'siteConteudo'],
   data: null,
 
   configPadrao() {

@@ -66,6 +66,16 @@ A ligação vale para todos os atalhos instalados nesse computador. Num computad
 
 ---
 
+## 8. Ligar o site da creche
+
+1. Em **Administração → Site da creche → Publicar o site**, o sistema mostra uma linha começada por `window.SITE_CONFIG`.
+2. Abra o ficheiro `site/config.js` no GitHub, carregue no lápis (editar), substitua o conteúdo por essa linha e carregue em **Commit changes**.
+3. O site fica em `https://ffaustofortesKK.github.io/creche-atl-benival/site/`.
+
+A linha leva só a chave pública. O site consegue ler o que está marcado como publicado e enviar sugestões e reclamações, e mais nada.
+
+> Se já tinha corrido o `supabase.sql` antes, **corra-o outra vez** para acrescentar as funções do site, da foto e da galeria. Não apaga dados.
+
 ## Perguntas frequentes
 
 **Os pais conseguem ver os dados de outras crianças?**

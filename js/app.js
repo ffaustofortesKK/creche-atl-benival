@@ -9,7 +9,7 @@
 
 const MENU = [
   { titulo: null, itens: ['painel'] },
-  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'reclamacoes'] },
+  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'siteCreche', 'reclamacoes'] },
   { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
   { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
   { titulo: 'Estoque', area: 'estoque', itens: ['produtos', 'movimentos'] },
@@ -145,6 +145,13 @@ const App = {
     };
   },
 
+  // Tesouraria: símbolo com o número de alunos com propinas em atraso (em todos os ecrãs)
+  alertaPropinas() {
+    if (!this.pode('tesouraria')) return '';
+    const n = Object.keys(Tes.atrasoPorCrianca()).length;
+    if (!n) return '';
+    return `<a class="alerta-propinas" href="#/cobrancas" title="${n} aluno(s) com propinas em atraso"><span class="ap-ic">💰</span><span class="ap-n">${n}</span><span class="ap-t">${n === 1 ? 'aluno com propina' : 'alunos com propinas'} em atraso</span></a>`;
+  },
   botaoInstalar() {
     if (this.emModoApp()) return '';
     if (this.instalarEvento) return `<button type="button" class="btn peq instalar" onclick="App.instalar()">⬇ Instalar aplicação</button>`;
@@ -180,7 +187,7 @@ const App = {
     if (!p || !this.pode(p.area)) { chave = inicio; p = Pages[inicio]; }
     const cont = this.contadores();
     const nav = MENU.filter(g => !g.area || this.pode(g.area)).map(g => `
-      ${g.titulo ? `<div class="nav-titulo">${UI.esc(g.titulo)}</div>` : ''}
+      ${g.titulo ? `<div class="nav-titulo">${UI.esc(g.titulo)}${g.area === 'tesouraria' && cont.cobrancas ? ` <span class="nav-alerta" title="Alunos com propinas em atraso">⚠ ${cont.cobrancas}</span>` : ''}</div>` : ''}
       ${g.itens.map(k => { const pg = Pages[k]; const n = cont[k]; return `<a href="#/${k}" class="${k === chave ? 'ativo' : ''}" onclick="document.getElementById('lateral').classList.remove('aberta')"><span class="ic">${pg.icone}</span>${UI.esc(pg.titulo)}${n ? `<span class="contador">${n}</span>` : ''}</a>`; }).join('')}`).join('');
     const cfg = DB.data.config;
     document.getElementById('app').innerHTML = `<div class="layout">
@@ -188,7 +195,7 @@ const App = {
       <div class="principal"><header class="topo">
         <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('lateral').classList.toggle('aberta')">☰</button>
         <div class="topo-titulo">${p.icone} ${UI.esc(p.titulo)}</div>
-        <div class="topo-user"><span id="estado-nuvem"></span>${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
+        ${this.alertaPropinas()}<div class="topo-user"><span id="estado-nuvem"></span>${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
           <button class="btn peq" onclick="Admin.minhaSenha()">Senha</button><button class="btn peq" onclick="App.sair()">Sair</button></div></header>
         ${Atualizacao.precisa() ? `<div class="faixa-atualizacao">🔄 Há uma atualização do programa (versão ${UI.esc(DB.data.config.versaoPedida)}). <button class="btn peq" onclick="Atualizacao.aplicarAqui()">Atualizar agora</button></div>` : ''}
         <main id="conteudo"></main></div></div>`;

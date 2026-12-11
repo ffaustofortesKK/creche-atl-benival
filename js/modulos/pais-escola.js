@@ -79,18 +79,22 @@ const PaisEscola = {
       }), 'Não há encarregados com telefone registado. Preencha o telefone na ficha de cada criança.') +
       `<p class="nota">O PIN só é mostrado uma vez, quando é criado. Se o encarregado o esquecer, carregue em "Novo PIN". O sistema guarda apenas um código cifrado do PIN.</p>`;
   },
-  criarAcesso(tel) {
-    const e = this.encarregados().find(x => x.telefone === tel); if (!e) return;
+  gerarAcesso(tel) {
+    const e = this.encarregados().find(x => x.telefone === tel); if (!e) return null;
     const pin = this.pinNovo();
     let a = DB.list('acessosPais').find(x => x.telefone === tel);
     if (!a) a = DB.insert('acessosPais', { id: 'tel' + tel, telefone: tel, criadoEm: Util.hoje() });
     Object.assign(a, { nome: e.nome, pinHash: this.pinHash(tel, pin), ativo: true, criancaIds: e.criancas.slice().sort(), pinDefinidoEm: new Date().toISOString() });
     DB.save();
-    this.mostrarPin(e, pin);
+    return { enc: e, pin };
+  },
+  criarAcesso(tel) { const r = this.gerarAcesso(tel); if (r) this.mostrarPin(r.enc, r.pin); },
+  mensagemAcesso(e, pin) {
+    const cfg = DB.data.config, link = this.linkApp();
+    return `Olá ${e.nome}! A ${cfg.nome} tem uma app para acompanhar ${e.criancas.map(id => Adm.nome(id)).join(' e ')}: presenças, propinas, saldo do cartão e eventos.\n\n1) Abra: ${link}\n2) Entre com o telefone ${e.telefone} e o PIN ${pin}\n3) No Android carregue em "Instalar aplicação"; no iPhone use Partilhar > Adicionar ao ecrã principal.\n\nGuarde o PIN só para si.`;
   },
   mostrarPin(e, pin) {
-    const cfg = DB.data.config, link = this.linkApp();
-    const msg = `Olá ${e.nome}! A ${cfg.nome} tem uma app para acompanhar ${e.criancas.map(id => Adm.nome(id)).join(' e ')}: presenças, propinas, saldo do cartão e eventos.\n\n1) Abra: ${link}\n2) Entre com o telefone ${e.telefone} e o PIN ${pin}\n3) No Android carregue em "Instalar aplicação"; no iPhone use Partilhar > Adicionar ao ecrã principal.\n\nGuarde o PIN só para si.`;
+    const msg = this.mensagemAcesso(e, pin);
     UI.modal('Acesso criado — ' + e.nome, `<div class="pin-caixa"><small>PIN de acesso</small><strong>${pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</strong><small>Telefone: ${UI.esc(e.telefone)}</small></div>
       <p class="nota">Anote ou envie agora: o PIN não volta a ser mostrado.</p>${this.htmlCarta(e, pin)}`, {
       largo: true, rodape: `${UI.btnWa(e.whatsapp, msg, 'Enviar por WhatsApp')}<button type="button" class="btn prim" onclick="window.print()">Imprimir carta</button>`
@@ -119,6 +123,8 @@ const PaisEscola = {
   limparDados(tipo, d) {
     d = d || {};
     if (tipo === 'autorizados') return String(d.autorizados || '').slice(0, 2000);
+    if (tipo === 'foto') return String(d.foto || '');
+    if (tipo === 'site') return d.autorizaSite === true;
     const o = {};
     this.CAMPOS[tipo].forEach(k => { o[k] = (k === 'vacinas' || k === 'tem') ? !!d[k] : String(d[k] ?? '').trim().slice(0, 300); });
     if (tipo === 'seguro' && o.validade && !/^\d{4}-\d{2}-\d{2}$/.test(o.validade)) o.validade = '';
@@ -128,6 +134,8 @@ const PaisEscola = {
     const c = DB.get('criancas', p.criancaId); if (!c) return false;
     const v = this.limparDados(p.tipo, p.dados);
     if (p.tipo === 'autorizados') c.autorizados = v;
+    else if (p.tipo === 'foto') { if (!UI.fotoValida(v)) return false; c.foto = v; }
+    else if (p.tipo === 'site') { c.autorizaSite = v; if (!v) SiteEscola.retirarCrianca(c.id); }
     else c[p.tipo] = Object.assign({}, c[p.tipo] || {}, v);
     c.atualizadoPelosPais = { tipo: p.tipo, por: p.por, em: p.data + ' ' + (p.hora || '') };
     return true;
@@ -138,8 +146,8 @@ const PaisEscola = {
     DB.list('pedidosPerfil').filter(p => p.estado === 'Pendente' && p.tipo !== 'autorizados').forEach(p => {
       if (this.aplicarPedido(p)) {
         Object.assign(p, { estado: 'Aplicado', aplicadoEm: Util.hoje() });
-        Notif.criar(p.criancaId, 'aviso', 'Ficha atualizada', `Os dados de ${p.tipo === 'saude' ? 'saúde' : 'seguro'} que enviou foram guardados na ficha de ${Adm.nome(p.criancaId)}.`);
-      } else Object.assign(p, { estado: 'Recusado', motivo: 'Criança não encontrada' });
+        Notif.criar(p.criancaId, 'aviso', 'Ficha atualizada', `${{ saude: 'Os dados de saúde', seguro: 'Os dados do seguro', foto: 'A nova foto', site: 'A sua escolha sobre a publicação no site' }[p.tipo] || 'Os dados'} de ${Adm.nome(p.criancaId)} foram guardados.`);
+      } else Object.assign(p, { estado: 'Recusado', motivo: p.tipo === 'foto' ? 'Imagem inválida' : 'Criança não encontrada' });
       mudou = true;
     });
     return mudou;
@@ -148,7 +156,7 @@ const PaisEscola = {
   renderPedidos(el) {
     if (this.processarPedidos()) DB.save();
     const pend = this.pendentesAutorizados(), hist = DB.list('pedidosPerfil').filter(p => p.estado !== 'Pendente').sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora)).slice(0, 60);
-    const nomeTipo = { saude: 'Saúde', seguro: 'Seguro', autorizados: 'Autorizados a recolher' };
+    const nomeTipo = { saude: 'Saúde', seguro: 'Seguro', autorizados: 'Autorizados a recolher', foto: 'Foto', site: 'Publicação no site' };
     const linhas = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
     el.innerHTML = UI.cabecalho('Fichas enviadas pelos pais', 'Saúde e seguro entram logo na ficha. Os autorizados a recolher precisam da sua confirmação.') +
       (pend.length ? pend.map(p => {
@@ -216,6 +224,7 @@ const PaisEscola = {
       ${UI.campo('Pagar até', 'prazo', e.prazo, { tipo: 'date' })}
       <div class="campo largo"><label>Turmas (nenhuma marcada = todas)</label><div class="checks-linha">${turmas.map(t => `<label><input type="checkbox" name="_turma" value="${UI.esc(t)}" ${(e.turmas || []).includes(t) ? 'checked' : ''}> ${UI.esc(t)}</label>`).join('')}</div></div>
       ${id ? '' : UI.campo('Criar a cobrança na Tesouraria para cada aluno (se tiver valor)', 'gerarCobranca', e.gerarCobranca, { tipo: 'checkbox', largo: true })}
+      ${UI.campo('Mostrar na agenda do site público', 'noSite', e.noSite, { tipo: 'checkbox', largo: true })}
       ${UI.campo(id ? 'Avisar os pais da alteração' : 'Avisar os pais na app', '_notificar', !id, { tipo: 'checkbox', largo: true })}</div>`, {
       largo: true,
       onSubmit: (d, f) => {

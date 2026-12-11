@@ -116,6 +116,33 @@ const UI = {
       : `<span class="btn peq desativado" title="Sem número registado">${this.esc(label)}</span>`;
   },
 
+  // Lê uma imagem escolhida e devolve-a reduzida em JPEG (data URL)
+  foto(ficheiro, max = 160, qualidade = 0.75) {
+    return new Promise((ok, erro) => {
+      if (!ficheiro || !/^image\//.test(ficheiro.type)) { erro(new Error('Escolha uma fotografia.')); return; }
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const lado = Math.min(img.width, img.height), cv = document.createElement('canvas'), quadrada = max <= 400;
+          const w = quadrada ? max : Math.min(max, img.width), h = quadrada ? max : Math.round(img.height * w / img.width);
+          cv.width = w; cv.height = h;
+          const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+          if (quadrada) g.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, w, h); else g.drawImage(img, 0, 0, w, h);
+          ok(cv.toDataURL('image/jpeg', qualidade));
+        };
+        img.onerror = () => erro(new Error('Imagem inválida.'));
+        img.src = r.result;
+      };
+      r.onerror = () => erro(new Error('Não foi possível ler a imagem.'));
+      r.readAsDataURL(ficheiro);
+    });
+  },
+  fotoValida(f) { return typeof f === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 80000; },
+  avatar(c, classe = 'avatar') {
+    return c && this.fotoValida(c.foto) ? `<img class="${classe} com-foto" src="${c.foto}" alt="">` : `<div class="${classe}">${this.esc((c && c.nome || '?').charAt(0))}</div>`;
+  },
+
   opcoesCriancas(incluirVazio = true, soAtivas = true) {
     const l = DB.list('criancas').filter(c => !soAtivas || c.ativo).sort((a, b) => a.nome.localeCompare(b.nome)).map(c => [c.id, c.nome + (c.turma ? ' — ' + c.turma : '')]);
     return incluirVazio ? [['', '— Selecione —'], ...l] : l;

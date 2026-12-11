@@ -114,20 +114,69 @@ const Adm = {
         UI.campo('Usa o transporte da creche', 'transporte.usa', t.usa, { tipo: 'checkbox', largo: true }) +
         UI.campo('Rota', 'transporte.rotaId', t.rotaId, { tipo: 'select', opcoes: rotas }) +
         UI.campo('Paragem / local de recolha', 'transporte.paragem', t.paragem)) +
+      `<fieldset class="destaque"><legend>📣 Autorização de publicação no site (obrigatório)</legend>
+        <p>O encarregado autoriza que o nome e as fotos de <strong>${UI.esc(c.nome || 'a criança')}</strong> apareçam no site da creche (quadro de honra, galeria, festas)?</p>
+        <div class="checks-linha grande"><label><input type="radio" name="_site" value="sim" ${c.autorizaSite === true ? 'checked' : ''} required> Sim, autorizo</label>
+        <label><input type="radio" name="_site" value="nao" ${c.autorizaSite === false ? 'checked' : ''}> Não autorizo</label></div>
+        <small>Os pais podem mudar esta escolha a qualquer momento na app.</small></fieldset>` +
+      UI.grupo('Foto da criança', `<div class="campo largo foto-campo"><div id="foto-previa">${UI.avatar(c, 'avatar grande')}</div>
+        <div><input type="file" name="_foto" accept="image/*" capture="environment"><small>A foto aparece no cartão, no posto de entrada e na cantina. Os pais também a podem mudar na app.</small>
+        ${c.foto ? `<label class="campo check"><input type="checkbox" name="_semFoto"> Remover a foto</label>` : ''}</div></div>`) +
       UI.grupo('Outros',
         UI.campo('Observações', 'obs', c.obs, { tipo: 'textarea', largo: true }) +
         UI.campo('Criança ativa (frequenta a creche)', 'ativo', c.ativo, { tipo: 'checkbox', largo: true }));
 
+    let novaFoto = null;
     UI.modal(id ? 'Editar criança' : 'Nova criança', corpo, {
       largo: true,
-      onSubmit: (d) => {
+      aoAbrir: f => {
+        f.elements._foto.addEventListener('change', async () => {
+          try { novaFoto = await UI.foto(f.elements._foto.files[0]); document.getElementById('foto-previa').innerHTML = `<img class="avatar grande com-foto" src="${novaFoto}" alt="">`; }
+          catch (e) { UI.toast(e.message, 'erro'); }
+        });
+      },
+      onSubmit: (d, f) => {
         if (d.transporte.usa && !d.transporte.rotaId) { UI.toast('Escolha a rota de transporte.', 'erro'); return false; }
-        if (id) DB.update('criancas', id, d); else DB.insert('criancas', d);
+        const site = f.querySelector('input[name="_site"]:checked');
+        if (!site) { UI.toast('Indique se o encarregado autoriza a publicação no site.', 'erro'); f.querySelector('fieldset.destaque').scrollIntoView({ block: 'center' }); return false; }
+        d.autorizaSite = site.value === 'sim';
+        if (novaFoto) d.foto = novaFoto; else if (f.elements._semFoto && f.elements._semFoto.checked) d.foto = '';
+        if (id) {
+          DB.update('criancas', id, d);
+          if (!d.autorizaSite) SiteEscola.retirarCrianca(id);
+          if (DB.data.config.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
+          UI.toast('Dados atualizados.'); App.render(); return;
+        }
+        // Registo novo: cria logo o cartão do aluno e o acesso do encarregado à app
+        const c = DB.insert('criancas', d);
+        Cartao.emitir(c); DB.save();
         if (DB.data.config.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
-        UI.toast(id ? 'Dados atualizados.' : 'Criança registada.');
-        App.render();
+        setTimeout(() => { App.render(); this.registoConcluido(c.id); }, 0);
       }
     });
+  },
+
+  // Depois de registar: mostra o cartão e o acesso do encarregado (com PIN, só desta vez)
+  registoConcluido(id) {
+    const c = DB.get('criancas', id), e = c.encarregado1 || {}, tel = PaisEscola.telNorm(e.whatsapp || e.telefone);
+    let acesso = '';
+    if (tel.length === 9) {
+      const existente = DB.list('acessosPais').find(a => a.telefone === tel && a.ativo !== false);
+      if (existente) {
+        PaisEscola.sincronizarAcessos(); DB.save();
+        acesso = `<div class="painel-ok">${UI.esc(e.nome)} já tem acesso à app (outro filho). ${UI.esc(c.nome)} foi acrescentado(a) à app dele(a): entra com o mesmo telefone e PIN.</div>`;
+      } else {
+        const r = PaisEscola.gerarAcesso(tel);
+        acesso = r ? `<h3>📱 App do encarregado</h3><div class="pin-caixa"><small>${UI.esc(e.nome)} · telefone ${UI.esc(tel)}</small><strong>${r.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</strong><small>PIN de acesso (só é mostrado agora)</small></div>${PaisEscola.htmlCarta(r.enc, r.pin)}` : '';
+        if (r) this._msgAcesso = PaisEscola.mensagemAcesso(r.enc, r.pin);
+      }
+    } else acesso = `<p class="nota">Sem telefone válido do encarregado: crie o acesso à app depois em Administração → App dos encarregados.</p>`;
+    UI.modal('Registo concluído — ' + c.nome, `<div class="painel-ok">✔ ${UI.esc(c.nome)} foi registado(a). O cartão do aluno foi criado.</div>
+      <div class="registo-grid"><div><h3>🪪 Cartão do aluno</h3>${Cartao.htmlCartao(c)}</div><div>${acesso}</div></div>`, {
+      largo: true,
+      rodape: `${this._msgAcesso && tel ? UI.btnWa(e.whatsapp || e.telefone, this._msgAcesso, 'Enviar acesso por WhatsApp') : ''}<button type="button" class="btn prim" onclick="window.print()">Imprimir cartão e carta</button>`
+    });
+    this._msgAcesso = null;
   },
 
   verCrianca(id) {
@@ -140,9 +189,9 @@ const Adm = {
     const fats = DB.list('faturas').filter(f => f.criancaId === id).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6);
     const pres = DB.list('presencas').filter(p => p.criancaId === id).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 5);
     const corpo = `
-      <div class="ficha-topo"><div class="avatar">${UI.esc(c.nome.charAt(0))}</div><div><h2>${UI.esc(c.nome)}</h2>
+      <div class="ficha-topo">${UI.avatar(c)}<div><h2>${UI.esc(c.nome)}</h2>
         <p>Turma ${UI.esc(c.turma)} · ${Util.idade(c.dataNasc)} · Nasc. ${UI.data(c.dataNasc)} · Matrícula ${UI.data(c.dataMatricula)}</p>
-        <p>${UI.badge(es[0], es[1])} ${c.ativo ? UI.badge('Ativa', 'verde') : UI.badge('Inativa')} ${r ? UI.badge('Transporte: ' + r.nome, 'azul') : ''}</p></div></div>
+        <p>${UI.badge(es[0], es[1])} ${c.ativo ? UI.badge('Ativa', 'verde') : UI.badge('Inativa')} ${r ? UI.badge('Transporte: ' + r.nome, 'azul') : ''} ${c.autorizaSite === true ? UI.badge('Site: autorizado', 'verde') : c.autorizaSite === false ? UI.badge('Site: não autorizado', 'cinza') : UI.badge('Site: sem resposta', 'amarelo')}</p></div></div>
       <div class="ficha-colunas">
         ${enc(e1, 'Encarregado principal')}${enc(e2, 'Segundo encarregado')}
         <div class="ficha-bloco"><h4>Autorizados a recolher</h4><ul class="lista-simples">${this.autorizados(c).map(a => `<li>${UI.esc(a)}</li>`).join('') || '<li>—</li>'}</ul></div>
@@ -287,7 +336,7 @@ const Adm = {
     const l = DB.list('reclamacoes').filter(r => !this.filtroRec || r.estado === this.filtroRec).sort((a, b) => b.data.localeCompare(a.data));
     const cont = e => DB.list('reclamacoes').filter(r => r.estado === e).length;
     const linkPais = UI.waLink(cfg.whatsapp, `Olá ${cfg.nome}, gostaria de deixar uma reclamação/sugestão:`);
-    el.innerHTML = UI.cabecalho('Caixa de reclamações', 'Reclamações e sugestões dos pais, recebidas por WhatsApp, presencialmente ou por e-mail',
+    el.innerHTML = UI.cabecalho('Caixa de reclamações', 'Reclamações e sugestões dos pais, recebidas pelo site, WhatsApp, presencialmente ou por e-mail',
       `<button class="btn prim" onclick="Adm.formReclamacao()">+ Nova reclamação</button>`) +
       `<div class="caixa-wa"><div><strong>WhatsApp da creche para reclamações:</strong> ${UI.esc(cfg.whatsapp || 'não configurado')}<br>
         <small>Partilhe este link com os pais. Ao abrir, o WhatsApp já vem com a mensagem pronta para a creche.</small><br>
@@ -297,7 +346,7 @@ const Adm = {
       <div class="barra"><select onchange="Adm.filtroRec=this.value;App.render()">${[['', 'Todos os estados'], ['Aberta', 'Abertas'], ['Em análise', 'Em análise'], ['Resolvida', 'Resolvidas']].map(([v, t]) => `<option value="${v}" ${v === this.filtroRec ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` +
       UI.tabela(['Data', 'Encarregado', 'Criança', 'Canal', 'Assunto', 'Estado', ''], l.map(r => [
         UI.data(r.data), `${UI.esc(r.encarregado)}<br><small>${UI.esc(r.telefone || '')}</small>`, r.criancaId ? UI.esc(this.nome(r.criancaId)) : '—', UI.esc(r.canal),
-        `<strong>${UI.esc(r.assunto)}</strong><br><small>${UI.esc(r.descricao)}</small>${r.resposta ? `<br><small class="txt-verde">Resposta: ${UI.esc(r.resposta)}</small>` : ''}`,
+        `${r.tipoMensagem ? UI.badge(r.tipoMensagem, r.tipoMensagem === 'Sugestão' ? 'azul' : 'amarelo') + ' ' : ''}<strong>${UI.esc(r.assunto)}</strong><br><small>${UI.esc(r.descricao)}</small>${r.resposta ? `<br><small class="txt-verde">Resposta: ${UI.esc(r.resposta)}</small>` : ''}`,
         UI.badge(r.estado, { Aberta: 'vermelho', 'Em análise': 'amarelo', Resolvida: 'verde' }[r.estado]),
         `<div class="acoes-linha">${UI.btnWa(r.telefone, r.resposta ? `Olá ${r.encarregado}, sobre a sua mensagem "${r.assunto}": ${r.resposta}\n\n${cfg.nome}` : `Olá ${r.encarregado}, recebemos a sua mensagem sobre "${r.assunto}". ${cfg.nome}`, 'Responder')}
          <button class="btn peq" onclick="Adm.formReclamacao('${r.id}')">Editar</button><button class="btn peq perigo" onclick="Adm.eliminarReclamacao('${r.id}')">Eliminar</button></div>`
@@ -312,7 +361,7 @@ const Adm = {
     const r = id ? DB.get('reclamacoes', id) : { data: Util.hoje(), canal: 'WhatsApp', estado: 'Aberta' };
     UI.modal(id ? 'Editar reclamação' : 'Nova reclamação', `<div class="grade">
       ${UI.campo('Data', 'data', r.data, { tipo: 'date', req: true })}
-      ${UI.campo('Canal', 'canal', r.canal, { tipo: 'select', opcoes: ['WhatsApp', 'Presencial', 'Telefone', 'E-mail', 'Caixa de sugestões'] })}
+      ${UI.campo('Canal', 'canal', r.canal, { tipo: 'select', opcoes: ['WhatsApp', 'Presencial', 'Telefone', 'E-mail', 'Caixa de sugestões', 'Site'] })}
       ${UI.campo('Criança (opcional)', 'criancaId', r.criancaId, { tipo: 'select', opcoes: UI.opcoesCriancas() })}
       ${UI.campo('Nome do encarregado', 'encarregado', r.encarregado, { req: true })}
       ${UI.campo('Telefone / WhatsApp', 'telefone', r.telefone, { tipo: 'tel' })}
