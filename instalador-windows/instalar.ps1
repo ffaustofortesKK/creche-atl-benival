@@ -39,12 +39,13 @@ $modulos = [ordered]@{
     '2' = @{ id = 'tesouraria';    nome = 'Tesouraria';        ficheiro = 'index.html?modulo=tesouraria' }
     '3' = @{ id = 'estoque';       nome = 'Estoque';           ficheiro = 'index.html?modulo=estoque' }
     '4' = @{ id = 'rh';            nome = 'Recursos Humanos';  ficheiro = 'index.html?modulo=rh' }
-    '5' = @{ id = 'admin';         nome = 'Administrador';     ficheiro = 'admin.html' }
+    '5' = @{ id = 'cantina';       nome = 'Cantina';           ficheiro = 'cantina.html' }
+    '6' = @{ id = 'admin';         nome = 'Administrador';     ficheiro = 'admin.html' }
 }
 Write-Host 'Que módulos quer instalar NESTE computador?'
 foreach ($k in $modulos.Keys) { Write-Host ("   {0} - {1}" -f $k, $modulos[$k].nome) }
 Write-Host ''
-$resposta = Read-Host 'Escreva os números separados por vírgula (ex.: 2,5) ou carregue Enter para instalar todos'
+$resposta = Read-Host 'Escreva os números separados por vírgula (ex.: 2,6) ou carregue Enter para instalar todos'
 if ([string]::IsNullOrWhiteSpace($resposta)) { $escolha = @($modulos.Keys) }
 else { $escolha = @($resposta -split '[,; ]+' | Where-Object { $modulos.Contains($_) } | Select-Object -Unique) }
 if ($escolha.Count -eq 0) { Write-Host 'Nenhum módulo válido escolhido.' -ForegroundColor Red; exit 1 }

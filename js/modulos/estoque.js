@@ -4,7 +4,7 @@
    ========================================================= */
 
 const Est = {
-  CATS: ['Alimentação', 'Higiene', 'Limpeza', 'Material didático', 'Escritório', 'Saúde / Primeiros socorros', 'Outros'],
+  CATS: ['Alimentação', 'Lanches e bebidas', 'Higiene', 'Limpeza', 'Material didático', 'Escritório', 'Saúde / Primeiros socorros', 'Outros'],
   UNIDADES: ['unidade', 'kg', 'g', 'litro', 'pacote', 'caixa', 'lata', 'garrafa', 'rolo', 'saco'],
   filtro: { q: '', cat: '', alerta: false },
   filtroMov: { produto: '', tipo: '', mes: '' },
@@ -37,7 +37,7 @@ const Est = {
         <label class="check-inline"><input type="checkbox" ${f.alerta ? 'checked' : ''} onchange="Est.filtro.alerta=this.checked;App.render()"> Só em alerta</label></div>` +
       UI.tabela(['Produto', 'Categoria', 'Quantidade', 'Mínimo', 'Validade', 'Localização', 'Estado', ''], l.map(p => {
         const a = this.alertasProduto(p);
-        return [`<strong>${UI.esc(p.nome)}</strong>${p.fornecedor ? `<br><small>${UI.esc(p.fornecedor)}</small>` : ''}`, UI.esc(p.categoria),
+        return [`<strong>${UI.esc(p.nome)}</strong>${p.venda ? ' ' + UI.badge('À venda ' + UI.num(p.precoVenda), 'azul') : ''}${p.fornecedor ? `<br><small>${UI.esc(p.fornecedor)}</small>` : ''}`, UI.esc(p.categoria),
           `<strong>${UI.esc(p.quantidade)}</strong> ${UI.esc(p.unidade)}`, UI.esc(p.minimo), UI.data(p.validade), UI.esc(p.local || ''),
           a.length ? a.map(([t, c]) => UI.badge(t, c)).join(' ') : UI.badge('OK', 'verde'),
           `<div class="acoes-linha"><button class="btn prim peq" onclick="Est.movimento('${p.id}','Entrada')">Entrada</button><button class="btn peq" onclick="Est.movimento('${p.id}','Saída')">Saída</button><button class="btn peq" onclick="Est.formProduto('${p.id}')">Editar</button><button class="btn peq perigo" onclick="Est.eliminar('${p.id}')">Eliminar</button></div>`];
@@ -55,7 +55,9 @@ const Est = {
       ${UI.campo(`Preço unitário (${DB.data.config.moeda})`, 'preco', p.preco, { tipo: 'number', min: 0 })}
       ${UI.campo('Validade', 'validade', p.validade, { tipo: 'date' })}
       ${UI.campo('Fornecedor', 'fornecedor', p.fornecedor)}
-      ${UI.campo('Localização', 'local', p.local, { ph: 'Ex.: Despensa A, prateleira 2' })}</div>
+      ${UI.campo('Localização', 'local', p.local, { ph: 'Ex.: Despensa A, prateleira 2' })}
+      ${UI.campo('Vende-se aos alunos (cantina / loja, pago com o cartão)', 'venda', p.venda, { tipo: 'checkbox', largo: true })}
+      ${UI.campo(`Preço de venda ao aluno (${DB.data.config.moeda})`, 'precoVenda', p.precoVenda, { tipo: 'number', min: 0 })}</div>
       ${id ? '<p class="nota">Para alterar a quantidade, use os botões Entrada e Saída (fica tudo registado no histórico).</p>' : ''}`, {
       onSubmit: d => {
         if (id) DB.update('produtos', id, d);

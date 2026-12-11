@@ -28,14 +28,18 @@ const Ctb = {
     const entradasCaixa = DB.list('reforcosCaixa').filter(r => this.dentro(r.data, iv));
     const salarios = DB.list('salarios').filter(s => this.dentro(s.mes + '-15', [iv[0].slice(0, 7) + '-01', iv[1]])).sort((a, b) => (a.mes + a.nome).localeCompare(b.mes + b.nome));
     const validas = faturas.filter(f => !f.anulada);
+    const movs = DB.list('movimentosCarteira').filter(m => this.dentro(m.data, iv));
+    const carregamentos = movs.filter(m => m.tipo === 'Carregamento' || m.tipo === 'Devolução'), vendas = movs.filter(m => m.tipo === 'Compra');
+    const totalVendas = -Util.soma(vendas, 'valor');
     const porTipo = {}, porMetodo = {}, porCat = {};
     validas.forEach(f => {
       porMetodo[f.metodo] = (porMetodo[f.metodo] || 0) + f.total;
       f.itens.forEach(i => { const c = DB.get('cobrancas', i.cobrancaId); const t = c ? c.tipo : 'Outro'; porTipo[t] = (porTipo[t] || 0) + Number(i.valor); });
     });
     despesas.forEach(d => porCat[d.categoria] = (porCat[d.categoria] || 0) + Number(d.valor));
-    return { iv, faturas, validas, despesas, saidas, entradasCaixa, salarios, porTipo, porMetodo, porCat,
-      receitas: Util.soma(validas, 'total'), totalDespesas: Util.soma(despesas, 'valor') };
+    if (totalVendas) porTipo['Cantina / loja (vendas com cartão)'] = totalVendas;
+    return { iv, faturas, validas, despesas, saidas, entradasCaixa, salarios, porTipo, porMetodo, porCat, carregamentos, vendas, totalVendas,
+      receitas: Util.soma(validas, 'total') + totalVendas, totalDespesas: Util.soma(despesas, 'valor') };
   },
 
   render(el) {
@@ -66,7 +70,9 @@ const Ctb = {
         ['despesas', 'Despesas', x.despesas.length, x.totalDespesas],
         ['saidas', 'Saídas de caixa (vales)', x.saidas.length, Util.soma(x.saidas, 'valor')],
         ['entradas', 'Entradas no caixa', x.entradasCaixa.length, Util.soma(x.entradasCaixa, 'valor')],
-        ['salarios', 'Salários', x.salarios.length, Util.soma(x.salarios, 'liquido')]
+        ['salarios', 'Salários', x.salarios.length, Util.soma(x.salarios, 'liquido')],
+        ['carregamentos', 'Carregamentos de saldo (recibos CR)', x.carregamentos.length, Util.soma(x.carregamentos, 'valor')],
+        ['vendas', 'Vendas da cantina / loja com cartão', x.vendas.length, x.totalVendas]
       ].map(([k, n, c, t]) => [`<strong>${n}</strong>`, c, UI.money(t), `<div class="acoes-linha"><button class="btn peq" onclick="Ctb.exportarUm('${k}','csv')">CSV</button><button class="btn peq" onclick="Ctb.exportarUm('${k}','xlsx')">Excel</button></div>`])) +
       (x.saidas.some(s => s.estado === 'Por justificar') ? `<p class="nota">⚠ Há ${x.saidas.filter(s => s.estado === 'Por justificar').length} saída(s) de caixa ainda por justificar neste período. Justifique-as antes de entregar à contabilidade.</p>` : '') +
       `<p class="nota">O ficheiro "Exportar tudo" é um Excel com uma folha por documento (Resumo, Faturas, Detalhe, Despesas, Saídas de caixa, Entradas no caixa, Salários). Abre no Excel, LibreOffice e Google Sheets. Os valores ficam como números, prontos para somar.</p>`;
@@ -81,6 +87,7 @@ const Ctb = {
         ['Por forma de pagamento', ''], ...Object.entries(x.porMetodo).map(([k, v]) => ['   ' + k, v]), ['', ''],
         ['DESPESAS', x.totalDespesas], ...Object.entries(x.porCat).map(([k, v]) => ['   ' + k, v]), ['', ''],
         ['RESULTADO (receitas − despesas)', x.receitas - x.totalDespesas], ['', ''],
+        ['Carregamentos de saldo recebidos (adiantamentos dos pais)', Util.soma(x.carregamentos, 'valor')], ['', ''],
         ['Faturas emitidas', x.faturas.length], ['Faturas anuladas', x.faturas.filter(f => f.anulada).length],
         ['Saídas de caixa por justificar', x.saidas.filter(s => s.estado === 'Por justificar').length]] },
       faturas: { nome: 'Faturas', larguras: [16, 12, 26, 18, 26, 44, 22, 16, 14, 10], colunas: ['Nº fatura', 'Data', 'Encarregado', 'NIF cliente', 'Criança', 'Descrição', 'Forma de pagamento', 'Referência', 'Total', 'Estado'],
@@ -94,7 +101,11 @@ const Ctb = {
       entradas: { nome: 'Entradas no caixa', larguras: [12, 24, 40, 14], colunas: ['Data', 'Origem', 'Observações', 'Valor'],
         linhas: x.entradasCaixa.map(r => [{ data: r.data }, r.origem, r.obs || '', Number(r.valor)]) },
       salarios: { nome: 'Salários', larguras: [12, 26, 22, 18, 16, 14, 14, 14, 14, 10, 12], colunas: ['Mês', 'Funcionário', 'Cargo', 'NIF', 'INSS', 'Salário base', 'Subsídios', 'Descontos', 'Líquido', 'Pago', 'Data pagamento'],
-        linhas: x.salarios.map(s => { const f = DB.get('funcionarios', s.funcionarioId) || {}; return [UI.mes(s.mes), s.nome, s.cargo, f.nif || '', f.inss || '', Number(s.base), Number(s.subsidios), Number(s.descontos), Number(s.liquido), s.pago ? 'Sim' : 'Não', s.pago ? { data: s.dataPagamento } : '']; }) }
+        linhas: x.salarios.map(s => { const f = DB.get('funcionarios', s.funcionarioId) || {}; return [UI.mes(s.mes), s.nome, s.cargo, f.nif || '', f.inss || '', Number(s.base), Number(s.subsidios), Number(s.descontos), Number(s.liquido), s.pago ? 'Sim' : 'Não', s.pago ? { data: s.dataPagamento } : '']; }) },
+      carregamentos: { nome: 'Carregamentos de saldo', larguras: [14, 12, 26, 14, 22, 16, 14], colunas: ['Nº recibo', 'Data', 'Aluno', 'Tipo', 'Forma de pagamento', 'Referência', 'Valor'],
+        linhas: x.carregamentos.map(m => [m.numero || '', { data: m.data }, Adm.nome(m.criancaId), m.tipo, m.metodo || '', m.referencia || '', Number(m.valor)]) },
+      vendas: { nome: 'Vendas cantina', larguras: [12, 8, 26, 50, 14, 20], colunas: ['Data', 'Hora', 'Aluno', 'Itens', 'Valor', 'Operador'],
+        linhas: x.vendas.map(m => [{ data: m.data }, m.hora || '', Adm.nome(m.criancaId), m.descricao || '', -Number(m.valor), m.operador || '']) }
     };
     return { fols, nome: x.iv[2] };
   },
@@ -104,7 +115,7 @@ const Ctb = {
   },
   exportarTudo() {
     const { fols } = this.folhas();
-    Xlsx.descarregar(Xlsx.gerar(['resumo', 'faturas', 'linhas', 'despesas', 'saidas', 'entradas', 'salarios'].map(k => fols[k])), this.nomeFicheiro('', 'xlsx'));
+    Xlsx.descarregar(Xlsx.gerar(['resumo', 'faturas', 'linhas', 'carregamentos', 'vendas', 'despesas', 'saidas', 'entradas', 'salarios'].map(k => fols[k])), this.nomeFicheiro('', 'xlsx'));
     UI.toast('Ficheiro Excel descarregado.');
   },
   exportarUm(k, tipo) {

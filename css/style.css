@@ -225,3 +225,68 @@ legend { font-weight: 600; padding: 0 6px; color: var(--prim-esc); }
 .dica-instalar { background: var(--prim-claro); color: #134e4a; border-radius: 8px; padding: 10px 12px; margin: 0; font-size: 13px; }
 @media (display-mode: standalone) { .topo { padding-top: max(10px, env(safe-area-inset-top)); } }
 @media (max-width: 860px) { input, select, textarea { font-size: 16px !important; } }
+
+/* ---------- Leitor do cartão / posto ---------- */
+.leitor { display: flex; gap: 14px; align-items: center; background: #fff; border: 2px dashed #99d5cd; border-radius: var(--raio); padding: 14px 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.leitor-ic { font-size: 30px; color: var(--prim); }
+.leitor-campo { flex: 1; min-width: 240px; display: grid; gap: 4px; }
+.leitor-campo label { font-weight: 600; }
+.leitor-campo input { padding: 11px 12px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; font-size: 16px; }
+.leitor-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.leitor-acoes select { padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; max-width: 260px; }
+.posto-feedback { border-radius: 14px; padding: 26px; text-align: center; margin-bottom: 16px; background: var(--cinza-f); }
+.posto-feedback.verde { background: #16a34a; color: #fff; } .posto-feedback.azul { background: #1d4ed8; color: #fff; }
+.posto-feedback.amarelo { background: #fef3c7; color: #92400e; } .posto-feedback.cinza { background: #e5e7eb; }
+.posto-feedback.espera { background: #fff; border: 1px solid var(--borda); color: var(--suave); }
+.pf-tipo { font-size: 15px; font-weight: 700; letter-spacing: .06em; }
+.pf-nome { font-size: clamp(26px, 4vw, 40px); font-weight: 800; margin: 4px 0; }
+.pf-alerta { display: inline-block; margin-top: 10px; background: #fff; color: var(--vermelho); padding: 6px 12px; border-radius: 999px; font-weight: 700; }
+
+/* ---------- Venda com cartão ---------- */
+.venda-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.venda-aluno { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.venda-aluno > div:nth-child(2) { display: grid; gap: 2px; flex: 1; }
+.venda-saldo { display: grid; text-align: right; } .venda-saldo strong { font-size: 22px; }
+.produtos-venda { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pv { display: grid; gap: 4px; text-align: left; padding: 14px; border: 1px solid var(--borda); background: #fff; border-radius: 12px; cursor: pointer; font: inherit; min-height: 92px; }
+.pv:hover { border-color: var(--prim); background: var(--prim-claro); }
+.pv span { font-weight: 700; color: var(--prim-esc); }
+.pv.bloqueado { background: #fef2f2; border-color: #fecaca; opacity: .8; }
+.pv:disabled { opacity: .45; cursor: not-allowed; }
+.carrinho { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 14px; display: grid; gap: 10px; position: sticky; top: 70px; }
+.cr-linha { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.cr-qtd { display: flex; gap: 6px; align-items: center; }
+.cr-total { display: flex; justify-content: space-between; font-size: 15px; border-top: 1px solid var(--borda); padding-top: 8px; }
+@media (max-width: 860px) { .venda-grid { grid-template-columns: 1fr; } .carrinho { position: static; } }
+
+/* ---------- Cartões para imprimir ---------- */
+.cartoes-folha { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.cartao-aluno { width: 324px; height: 204px; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; background: #fff; break-inside: avoid; }
+.ca-topo { background: var(--prim); color: #fff; display: flex; gap: 8px; align-items: center; padding: 7px 12px; }
+.ca-topo span { font-size: 20px; } .ca-topo strong { display: block; font-size: 13px; } .ca-topo small { color: #ccfbf1; font-size: 11px; }
+.ca-corpo { display: flex; gap: 10px; padding: 8px 12px; align-items: center; }
+.ca-dados { display: grid; gap: 3px; } .ca-dados strong { font-size: 15px; line-height: 1.2; } .ca-dados code { font-size: 13px; letter-spacing: .08em; }
+.ca-rodape { font-size: 11px; color: var(--suave); padding: 4px 12px; border-top: 1px solid var(--borda); }
+.pin-caixa { text-align: center; background: var(--prim-claro); border-radius: 12px; padding: 16px; display: grid; gap: 4px; }
+.pin-caixa strong { font-size: 40px; letter-spacing: .12em; color: var(--prim-esc); }
+.carta-corpo { display: flex; gap: 18px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+.carta-corpo > div:last-child { flex: 1; min-width: 240px; }
+.checks-linha { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.checks-linha label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
+
+/* ---------- Ementa ---------- */
+.ementa-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.ementa-dia { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 10px; display: grid; gap: 8px; align-content: start; }
+.ementa-dia.hoje { border-color: var(--prim); box-shadow: 0 0 0 2px #99d5cd; }
+.ementa-dia h4 small { color: var(--suave); font-weight: 400; }
+.ementa-item { border-radius: 8px; background: var(--cinza-f); padding: 8px; display: grid; gap: 2px; cursor: pointer; }
+.ementa-item:hover { background: var(--prim-claro); }
+.ementa-item.indisp { opacity: .5; text-decoration: line-through; }
+.ementa-item span { font-size: 12px; color: var(--suave); } .ementa-item b { font-size: 13px; color: var(--prim-esc); }
+@media (max-width: 1000px) { .ementa-grid { grid-template-columns: 1fr; } }
+
+@media print {
+  .cartoes-folha { grid-template-columns: repeat(2, 85.6mm); gap: 6mm; }
+  .cartao-aluno { width: 85.6mm; height: 54mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ca-qr svg { width: 26mm; height: 26mm; }
+}

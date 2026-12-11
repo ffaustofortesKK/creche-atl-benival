@@ -1,0 +1,289 @@
+/* =========================================================
+   APP DOS ENCARREGADOS DE EDUCAÇÃO
+   Online: fala com a base de dados (funções pais_* do supabase.sql).
+   Sem ligação configurada: modo de demonstração com os dados deste aparelho.
+   ========================================================= */
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
+const hoje = () => Util.hoje();
+const dataPt = d => d ? d.split('-').reverse().join('/') : '—';
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const diaPt = d => { const x = new Date(d + 'T00:00:00'); return `${DIAS[x.getDay()]}, ${x.getDate()} de ${MESES[x.getMonth()].toLowerCase()}`; };
+
+/* ---------- Fonte dos dados ---------- */
+const Fonte = {
+  servidor: null,
+  iniciar() {
+    const m = location.hash.match(/s=([A-Za-z0-9_-]+)/);
+    if (m) {
+      try { const j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); if (j.u && j.k) ls.set('pais_servidor', j); } catch (e) { }
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    this.servidor = ls.get('pais_servidor');
+  },
+  online() { return !!(this.servidor && this.servidor.u && this.servidor.k); },
+  async rpc(fn, args) {
+    const s = this.servidor;
+    const r = await fetch(s.u.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: s.k, Authorization: 'Bearer ' + s.k, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { }
+    if (!r.ok) { const msg = (j && (j.message || j.hint)) || 'Erro ' + r.status; throw new Error(/SESSAO_EXPIRADA/.test(msg) ? 'SESSAO_EXPIRADA' : msg); }
+    if (j && j.erro) throw new Error(j.erro);
+    return j;
+  },
+
+  /* --- modo de demonstração: mesmos dados que a função pais_dados devolve --- */
+  local: {
+    pinEmVigor(tel) {
+      const a = DB.list('acessosPais').find(x => x.telefone === tel), p = DB.get('pinsPais', tel);
+      return p && (p.definidoEm || '') > (a && a.pinDefinidoEm || '') ? p.pinHash : a && a.pinHash;
+    },
+    entrar(tel, pin) {
+      const a = DB.list('acessosPais').find(x => x.telefone === tel);
+      if (!a || a.ativo === false || this.pinEmVigor(tel) !== sha256(tel + ':' + pin)) throw new Error('Telefone ou PIN incorretos.');
+      return { token: 'local:' + tel, nome: a.nome };
+    },
+    tel(token) { return String(token).replace('local:', ''); },
+    dados(token) {
+      DB.load();
+      const tel = this.tel(token), a = DB.list('acessosPais').find(x => x.telefone === tel); if (!a || a.ativo === false) throw new Error('SESSAO_EXPIRADA');
+      const ids = a.criancaIds || [], de = c => ids.includes(c.criancaId), cfg = DB.data.config, h = hoje();
+      const ord = (l, k) => l.slice().sort((x, y) => String(y[k] || '').localeCompare(String(x[k] || '')));
+      const prefs = {}; DB.list('preferenciasPais').filter(p => ids.includes(p.id)).forEach(p => prefs[p.id] = p);
+      return {
+        encarregado: { nome: a.nome, telefone: tel },
+        escola: { nome: cfg.nome, telefone: cfg.telefone, whatsapp: cfg.whatsapp, morada: cfg.morada, moeda: cfg.moeda, iban: cfg.iban, indicativo: cfg.indicativo },
+        criancas: DB.list('criancas').filter(c => ids.includes(c.id)).map(c => ({ id: c.id, nome: c.nome, turma: c.turma, dataNasc: c.dataNasc, cartao: c.cartao && c.cartao.codigo, alergias: c.saude && c.saude.alergias, transporte: !!(c.transporte && c.transporte.usa) })),
+        cobrancas: ord(DB.list('cobrancas').filter(c => de(c) && !c.anulada), 'vencimento'),
+        faturas: ord(DB.list('faturas').filter(de), 'data').slice(0, 60),
+        movimentos: DB.list('movimentosCarteira').filter(de).sort((x, y) => (y.data + (y.hora || '')).localeCompare(x.data + (x.hora || ''))),
+        presencas: ord(DB.list('presencas').filter(de), 'data').slice(0, 90),
+        notificacoes: DB.list('notificacoes').filter(de).sort((x, y) => (y.data + y.hora).localeCompare(x.data + x.hora)).slice(0, 150),
+        preferencias: prefs,
+        eventos: DB.list('eventos').filter(e => e.data >= Util.addDias(h, -60)).sort((x, y) => x.data.localeCompare(y.data)),
+        respostas: DB.list('respostasEventos').filter(de),
+        ementa: DB.list('ementa').filter(e => e.data >= Util.addDias(h, -1) && e.data <= Util.addDias(h, 14)).map(e => ({ id: e.id, data: e.data, refeicao: e.refeicao, prato: e.prato, descricao: e.descricao, preco: Number(e.preco) || 0, disponivel: e.disponivel !== false, ordem: e.ordem })).sort((x, y) => (x.data + (x.ordem || 0)).localeCompare(y.data + (y.ordem || 0))),
+        produtos: DB.list('produtos').filter(p => p.venda && Number(p.precoVenda) > 0).map(p => ({ id: p.id, nome: p.nome, categoria: p.categoria, precoVenda: Number(p.precoVenda), disponivel: Number(p.quantidade) > 0 }))
+      };
+    },
+    prefs(cid) { let p = DB.get('preferenciasPais', cid); if (!p) { p = { id: cid, bloqueados: [], limiteDiario: 0 }; DB.data.preferenciasPais.push(p); } if (!Array.isArray(p.bloqueados)) p.bloqueados = []; return p; },
+    filho(token, cid) { const a = DB.list('acessosPais').find(x => x.telefone === this.tel(token)); if (!a || !(a.criancaIds || []).includes(cid)) throw new Error('Sem permissão'); },
+    bloquear(token, cid, pid, bloq) { this.filho(token, cid); const p = this.prefs(cid); p.bloqueados = p.bloqueados.filter(x => x !== pid); if (bloq) p.bloqueados.push(pid); DB.save(); return p; },
+    limite(token, cid, v) { this.filho(token, cid); const p = this.prefs(cid); p.limiteDiario = Math.max(0, Number(v) || 0); DB.save(); return p; },
+    lidas(token, ids) { const a = DB.list('acessosPais').find(x => x.telefone === this.tel(token)); DB.list('notificacoes').forEach(n => { if (ids.includes(n.id) && a.criancaIds.includes(n.criancaId)) n.lida = true; }); DB.save(); },
+    responder(token, ev, cid, r) {
+      this.filho(token, cid); const id = ev + '_' + cid, a = DB.list('acessosPais').find(x => x.telefone === this.tel(token));
+      const d = { id, eventoId: ev, criancaId: cid, resposta: r, data: hoje(), por: a.nome }, i = DB.data.respostasEventos.findIndex(x => x.id === id);
+      if (i >= 0) DB.data.respostasEventos[i] = d; else DB.data.respostasEventos.push(d); DB.save(); return d;
+    },
+    mudarPin(token, atual, novo) {
+      const tel = this.tel(token);
+      if (this.pinEmVigor(tel) !== sha256(tel + ':' + atual)) throw new Error('O PIN atual está errado.');
+      if (!/^\d{6}$/.test(novo)) throw new Error('O novo PIN deve ter 6 números.');
+      const d = { id: tel, telefone: tel, pinHash: sha256(tel + ':' + novo), definidoEm: new Date().toISOString() }, i = DB.data.pinsPais.findIndex(x => x.id === tel);
+      if (i >= 0) DB.data.pinsPais[i] = d; else DB.data.pinsPais.push(d); DB.save();
+    }
+  },
+
+  async entrar(tel, pin) { return this.online() ? this.rpc('pais_entrar', { p_telefone: tel, p_pin: pin }) : this.local.entrar(tel, pin); },
+  async dados(t) { return this.online() ? this.rpc('pais_dados', { p_token: t }) : this.local.dados(t); },
+  async bloquear(t, c, p, b) { return this.online() ? this.rpc('pais_bloquear', { p_token: t, p_crianca: c, p_produto: p, p_bloquear: b }) : this.local.bloquear(t, c, p, b); },
+  async limite(t, c, v) { return this.online() ? this.rpc('pais_limite', { p_token: t, p_crianca: c, p_valor: v }) : this.local.limite(t, c, v); },
+  async lidas(t, ids) { return this.online() ? this.rpc('pais_marcar_lidas', { p_token: t, p_ids: ids }) : this.local.lidas(t, ids); },
+  async responder(t, e, c, r) { return this.online() ? this.rpc('pais_responder_evento', { p_token: t, p_evento: e, p_crianca: c, p_resposta: r }) : this.local.responder(t, e, c, r); },
+  async mudarPin(t, a, n) { return this.online() ? this.rpc('pais_mudar_pin', { p_token: t, p_atual: a, p_novo: n }) : this.local.mudarPin(t, a, n); },
+  async sair(t) { if (this.online()) { try { await this.rpc('pais_sair', { p_token: t }); } catch (e) { } } }
+};
+
+/* ---------- App ---------- */
+const P = {
+  sessao: null, d: null, filho: null, aba: 'inicio', carregando: false, instalarEvento: null, vistas: {},
+
+  async iniciar() {
+    Fonte.iniciar();
+    if (!Fonte.online()) DB.load();
+    this.sessao = ls.get('pais_sessao');
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.instalarEvento = e; this.render(); });
+    try { if (/^https?:/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
+    window.addEventListener('focus', () => this.atualizar(true));
+    setInterval(() => this.atualizar(true), 60000);
+    if (this.sessao) await this.atualizar(); else this.render();
+  },
+  moeda() { return (this.d && this.d.escola && this.d.escola.moeda) || 'Kz'; },
+  money(v) { return Number(v || 0).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + esc(this.moeda()); },
+  toast(m, erro) { const t = document.createElement('div'); t.className = 'toast' + (erro ? ' erro' : ''); t.textContent = m; document.getElementById('toast-root').appendChild(t); setTimeout(() => t.remove(), 3200); },
+
+  async atualizar(silencioso) {
+    if (!this.sessao || this.carregando) return;
+    this.carregando = true;
+    try {
+      const antes = this.d ? this.d.notificacoes.filter(n => !n.lida).map(n => n.id) : null;
+      this.d = await Fonte.dados(this.sessao.token);
+      if (!this.filho || !this.d.criancas.some(c => c.id === this.filho)) this.filho = this.d.criancas[0] && this.d.criancas[0].id;
+      if (antes) this.notificarSistema(this.d.notificacoes.filter(n => !n.lida && !antes.includes(n.id)));
+      if (this.aba === 'alertas') this.marcarLidas();
+    } catch (e) {
+      if (e.message === 'SESSAO_EXPIRADA') { this.sessao = null; ls.del('pais_sessao'); this.toast('A sessão terminou. Entre de novo.', true); }
+      else if (!silencioso) this.toast('Sem ligação: ' + e.message, true);
+    } finally { this.carregando = false; }
+    if (!silencioso || !document.querySelector('input:focus')) this.render();
+  },
+  notificarSistema(novas) {
+    if (!novas.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+    novas.slice(0, 3).forEach(n => { try { new Notification(n.titulo, { body: n.mensagem, icon: 'icons/pais-192.png', tag: n.id }); } catch (e) { } });
+  },
+
+  async entrar(f) {
+    const tel = f.tel.value.replace(/\D/g, '').slice(-9), pin = f.pin.value.trim(), b = f.querySelector('button');
+    if (tel.length !== 9 || !/^\d{4,8}$/.test(pin)) { this.toast('Escreva o telefone (9 números) e o PIN.', true); return; }
+    b.disabled = true; b.textContent = 'A entrar…';
+    try {
+      const r = await Fonte.entrar(tel, pin);
+      this.sessao = { token: r.token, nome: r.nome, telefone: tel }; ls.set('pais_sessao', this.sessao);
+      this.aba = 'inicio'; await this.atualizar();
+    } catch (e) { this.toast(e.message, true); b.disabled = false; b.textContent = 'Entrar'; }
+  },
+  async sair() { await Fonte.sair(this.sessao.token); this.sessao = null; this.d = null; ls.del('pais_sessao'); this.render(); },
+
+  /* ---------- Ações ---------- */
+  async bloquear(pid, bloq) {
+    try { const p = await Fonte.bloquear(this.sessao.token, this.filho, pid, bloq); this.d.preferencias[this.filho] = p; this.toast(bloq ? 'Bloqueado. A escola não vai vender.' : 'Desbloqueado.'); this.render(); }
+    catch (e) { this.toast(e.message, true); }
+  },
+  async guardarLimite(f) {
+    try { const p = await Fonte.limite(this.sessao.token, this.filho, Number(f.limite.value) || 0); this.d.preferencias[this.filho] = p; this.toast('Limite guardado.'); this.render(); }
+    catch (e) { this.toast(e.message, true); }
+  },
+  async responder(ev, r) {
+    try { const d = await Fonte.responder(this.sessao.token, ev, this.filho, r); this.d.respostas = this.d.respostas.filter(x => x.id !== d.id).concat([d]); this.toast('Resposta enviada à escola.'); this.render(); }
+    catch (e) { this.toast(e.message, true); }
+  },
+  async marcarLidas() {
+    const ids = this.d.notificacoes.filter(n => !n.lida && n.criancaId === this.filho).map(n => n.id);
+    if (!ids.length) return;
+    try { await Fonte.lidas(this.sessao.token, ids); this.d.notificacoes.forEach(n => { if (ids.includes(n.id)) n.lida = true; }); } catch (e) { }
+  },
+  async mudarPin(f) {
+    try { await Fonte.mudarPin(this.sessao.token, f.atual.value, f.novo.value); this.toast('PIN alterado.'); f.reset(); }
+    catch (e) { this.toast(e.message, true); }
+  },
+  async pedirNotificacoes() {
+    if (!('Notification' in window)) { this.toast('Este telemóvel não permite notificações nesta app.', true); return; }
+    const r = await Notification.requestPermission(); this.toast(r === 'granted' ? 'Notificações ativadas.' : 'Notificações não autorizadas.', r !== 'granted'); this.render();
+  },
+  ir(aba) { this.aba = aba; if (aba === 'alertas') this.marcarLidas(); this.render(); window.scrollTo(0, 0); },
+  escolherFilho(id) { this.filho = id; this.render(); },
+
+  /* ---------- Ecrãs ---------- */
+  render() {
+    const app = document.getElementById('app');
+    if (!this.sessao || !this.d) return this.renderLogin(app);
+    const c = this.d.criancas.find(x => x.id === this.filho);
+    const naoLidas = this.d.notificacoes.filter(n => !n.lida && n.criancaId === this.filho).length;
+    const abas = [['inicio', '🏠', 'Início'], ['propinas', '💰', 'Propinas'], ['carteira', '👛', 'Saldo'], ['cantina', '🍽️', 'Cantina'], ['eventos', '🎉', 'Eventos'], ['alertas', '🔔', 'Alertas']];
+    const corpo = !c ? `<div class="p-vazio">Ainda não há crianças associadas ao seu número. Fale com a escola.</div>` : this['ecra_' + this.aba](c);
+    app.innerHTML = `<header class="p-topo"><div class="p-escola"><span>🧸</span><div><strong>${esc(this.d.escola.nome || 'Escola')}</strong><small>Olá, ${esc((this.d.encarregado.nome || '').split(' ')[0])}</small></div></div>
+        <button class="p-ic" aria-label="Atualizar" onclick="P.atualizar()">↻</button><button class="p-ic" aria-label="Conta" onclick="P.ir('conta')">👤</button></header>
+      ${Fonte.online() ? '' : '<div class="p-demo">Modo de demonstração: dados deste aparelho</div>'}
+      ${this.d.criancas.length > 1 ? `<nav class="p-filhos">${this.d.criancas.map(x => `<button class="${x.id === this.filho ? 'ativo' : ''}" onclick="P.escolherFilho('${x.id}')">${esc(x.nome.split(' ')[0])}</button>`).join('')}</nav>` : ''}
+      <main class="p-main">${corpo}</main>
+      <nav class="p-abas">${abas.map(([k, i, t]) => `<button class="${k === this.aba ? 'ativo' : ''}" onclick="P.ir('${k}')"><span>${i}</span>${t}${k === 'alertas' && naoLidas ? `<b>${naoLidas}</b>` : ''}</button>`).join('')}</nav>`;
+  },
+  renderLogin(app) {
+    const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    let nome = 'App dos encarregados'; if (!Fonte.online()) { try { nome = DB.data.config.nome; } catch (e) { } }
+    app.innerHTML = `<div class="p-login"><form id="f-login" class="p-cartao">
+      <div class="p-logo">🧸</div><h1>${esc(nome)}</h1><p>Acompanhe o seu filho: presenças, propinas, saldo do cartão, cantina e eventos.</p>
+      <label>Telefone<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="9xx xxx xxx" required></label>
+      <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="6 números" required></label>
+      <button class="p-btn prim" type="submit">Entrar</button>
+      ${this.instalarEvento && !standalone ? `<button type="button" class="p-btn" onclick="P.instalarEvento.prompt()">⬇ Instalar a app</button>` : ''}
+      ${iphone && !standalone ? `<p class="p-dica">No iPhone: toque em <b>Partilhar</b> e depois em <b>Adicionar ao ecrã principal</b>.</p>` : ''}
+      ${Fonte.online() ? '' : `<p class="p-dica">Demonstração: telefone <b>923456789</b>, PIN <b>123456</b>. O PIN verdadeiro é dado pela escola.</p>`}
+      <p class="p-mini">Esqueceu o PIN? Peça um novo na secretaria.</p></form></div>`;
+    document.getElementById('f-login').addEventListener('submit', e => { e.preventDefault(); this.entrar(e.target); });
+  },
+
+  estadoCob(c) { if (c.pago) return ['Paga', 'verde']; if (hoje() > c.vencimento) return ['Em atraso', 'vermelho']; return ['Por pagar', 'amarelo']; },
+  saldo(cid) { return this.d.movimentos.filter(m => m.criancaId === cid).reduce((s, m) => s + Number(m.valor), 0); },
+  prefs(cid) { const p = this.d.preferencias[cid] || {}; return { bloqueados: p.bloqueados || [], limiteDiario: Number(p.limiteDiario) || 0 }; },
+
+  ecra_inicio(c) {
+    const h = hoje(), p = this.d.presencas.find(x => x.criancaId === c.id && x.data === h), s = this.saldo(c.id);
+    const pend = this.d.cobrancas.filter(x => x.criancaId === c.id && !x.pago), atr = pend.filter(x => h > x.vencimento);
+    const ev = this.d.eventos.filter(e => e.data >= h && (!e.turmas || !e.turmas.length || e.turmas.includes(c.turma))).slice(0, 2);
+    const hist = this.d.presencas.filter(x => x.criancaId === c.id).slice(0, 15);
+    const ementa = this.d.ementa.filter(e => e.data === h);
+    return `<section class="p-cartao p-crianca"><div class="p-avatar">${esc(c.nome.charAt(0))}</div><div><h2>${esc(c.nome)}</h2><p>${esc(c.turma || '')}${c.cartao ? ' · Cartão ' + esc(c.cartao) : ''}</p>${c.alergias ? `<span class="p-tag vermelho">Alergia: ${esc(c.alergias)}</span>` : ''}</div></section>
+      <section class="p-cartao p-hoje ${p && p.entrada && !p.saida ? 'dentro' : ''}"><small>Hoje, ${esc(diaPt(h))}</small>
+        <strong>${!p || !p.entrada ? 'Ainda não entrou na escola' : !p.saida ? 'Está na escola' : 'Já saiu da escola'}</strong>
+        <div class="p-linhas"><div><span>Entrada</span><b>${esc(p && p.entrada || '—')}</b></div><div><span>Saída</span><b>${esc(p && p.saida || '—')}</b></div></div></section>
+      <div class="p-grelha"><button class="p-cartao p-kpi" onclick="P.ir('carteira')"><small>Saldo do cartão</small><strong class="${s <= 0 ? 'neg' : ''}">${this.money(s)}</strong></button>
+        <button class="p-cartao p-kpi ${atr.length ? 'alerta' : ''}" onclick="P.ir('propinas')"><small>${atr.length ? 'Em atraso' : 'Por pagar'}</small><strong>${this.money((atr.length ? atr : pend).reduce((t, x) => t + Number(x.valor), 0))}</strong></button></div>
+      ${ementa.length ? `<section class="p-cartao"><h3>🍽️ Ementa de hoje</h3>${ementa.map(e => `<div class="p-item"><div><small>${esc(e.refeicao)}</small><b>${esc(e.prato)}</b></div></div>`).join('')}</section>` : ''}
+      ${ev.length ? `<section class="p-cartao"><h3>🎉 Próximos eventos</h3>${ev.map(e => `<div class="p-item" onclick="P.ir('eventos')"><div><b>${esc(e.titulo)}</b><small>${esc(diaPt(e.data))}${e.horaInicio ? ' · ' + esc(e.horaInicio) : ''}</small></div>${e.valor ? `<span>${this.money(e.valor)}</span>` : ''}</div>`).join('')}</section>` : ''}
+      <section class="p-cartao"><h3>🕘 Entradas e saídas</h3>${hist.length ? hist.map(x => `<div class="p-item"><div><b>${esc(dataPt(x.data))}</b><small>${esc(diaPt(x.data).split(',')[0])}</small></div><span>${esc(x.entrada || '—')} → ${esc(x.saida || '—')}</span></div>`).join('') : '<p class="p-suave">Sem registos.</p>'}</section>`;
+  },
+  ecra_propinas(c) {
+    const h = hoje(), pend = this.d.cobrancas.filter(x => x.criancaId === c.id && !x.pago).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    const fats = this.d.faturas.filter(f => f.criancaId === c.id && !f.anulada), e = this.d.escola;
+    return `<section class="p-cartao"><h3>Por pagar</h3>${pend.length ? pend.map(x => { const [t, cor] = this.estadoCob(x); return `<div class="p-item"><div><b>${esc(x.descricao)}</b><small>Vence ${esc(dataPt(x.vencimento))}</small></div><div class="p-dir"><span>${this.money(x.valor)}</span><span class="p-tag ${cor}">${t}${t === 'Em atraso' ? ' · ' + Util.diffDias(x.vencimento, h) + ' dias' : ''}</span></div></div>`; }).join('')
+        + `<div class="p-total">Total <b>${this.money(pend.reduce((s, x) => s + Number(x.valor), 0))}</b></div>` : '<p class="p-ok">✔ Está tudo pago. Obrigado!</p>'}</section>
+      <section class="p-cartao"><h3>Como pagar</h3><p>Na tesouraria da escola${e.iban ? `, ou por transferência para o IBAN <b class="p-iban">${esc(e.iban)}</b> indicando o nome da criança` : ''}. Depois do pagamento recebe a fatura-recibo.</p>
+        ${e.whatsapp ? `<a class="p-btn" href="https://wa.me/${esc(String(e.indicativo || '244') + String(e.whatsapp).replace(/\D/g, '').slice(-9))}" target="_blank" rel="noopener">Falar com a escola no WhatsApp</a>` : ''}</section>
+      <section class="p-cartao"><h3>Pagamentos feitos</h3>${fats.length ? fats.map(f => `<div class="p-item"><div><b>${esc(f.numero)}</b><small>${esc(dataPt(f.data))} · ${esc(f.metodo)}</small><small>${esc(f.itens.map(i => i.descricao).join(', '))}</small></div><span>${this.money(f.total)}</span></div>`).join('') : '<p class="p-suave">Ainda sem pagamentos.</p>'}</section>`;
+  },
+  ecra_carteira(c) {
+    const s = this.saldo(c.id), pr = this.prefs(c.id), movs = this.d.movimentos.filter(m => m.criancaId === c.id).slice(0, 60);
+    const gastoHoje = -movs.filter(m => m.tipo === 'Compra' && m.data === hoje()).reduce((t, m) => t + Number(m.valor), 0), e = this.d.escola;
+    return `<section class="p-cartao p-saldo"><small>Saldo do cartão de ${esc(c.nome.split(' ')[0])}</small><strong class="${s <= 0 ? 'neg' : ''}">${this.money(s)}</strong><small>Gasto hoje: ${this.money(gastoHoje)}${pr.limiteDiario ? ' de ' + this.money(pr.limiteDiario) : ''}</small></section>
+      ${s <= 0 ? '<div class="p-aviso">O saldo terminou. Carregue para que possa comprar na escola.</div>' : ''}
+      <section class="p-cartao"><h3>Carregar saldo</h3><p>Pague na tesouraria${e.iban ? ` ou transfira para o IBAN <b class="p-iban">${esc(e.iban)}</b>` : ''} indicando o cartão <b>${esc(c.cartao || '—')}</b>. O saldo aparece aqui depois de a escola registar o pagamento.</p></section>
+      <section class="p-cartao"><h3>Limite por dia</h3><form id="f-limite" class="p-form-linha"><input name="limite" type="number" inputmode="numeric" min="0" step="50" value="${pr.limiteDiario || ''}" placeholder="Sem limite"><button class="p-btn prim" type="submit">Guardar</button></form><p class="p-suave">O máximo que pode gastar por dia. Vazio ou 0 = sem limite.</p></section>
+      <section class="p-cartao"><h3>Movimentos</h3>${movs.length ? movs.map(m => `<div class="p-item"><div><b>${esc(m.tipo === 'Compra' ? m.descricao : m.tipo)}</b><small>${esc(dataPt(m.data))} ${esc(m.hora || '')}${m.tipo !== 'Compra' && m.descricao ? ' · ' + esc(m.descricao) : ''}</small></div><span class="${m.valor < 0 ? 'neg' : 'pos'}">${m.valor > 0 ? '+' : ''}${this.money(m.valor)}</span></div>`).join('') : '<p class="p-suave">Sem movimentos.</p>'}</section>`;
+  },
+  ecra_cantina(c) {
+    const pr = this.prefs(c.id), h = hoje(), dias = [...new Set(this.d.ementa.filter(e => e.data >= h).map(e => e.data))].slice(0, 7);
+    const tog = (id, nome) => { const b = pr.bloqueados.includes(id); return `<button class="p-tog ${b ? 'bloq' : ''}" onclick="P.bloquear('${esc(id)}',${!b})" aria-label="${b ? 'Desbloquear' : 'Bloquear'} ${esc(nome)}">${b ? '⛔ Bloqueado' : '✔ Pode comprar'}</button>`; };
+    const cats = {}; this.d.produtos.forEach(p => (cats[p.categoria || 'Outros'] = cats[p.categoria || 'Outros'] || []).push(p));
+    return `<section class="p-cartao"><p class="p-suave">Bloqueie o que ${esc(c.nome.split(' ')[0])} não pode comprar ou comer. A escola recusa a venda e recebe um aviso aqui.</p></section>
+      <section class="p-cartao"><h3>🍽️ Ementa</h3>${dias.length ? dias.map(d => `<h4 class="p-dia">${esc(diaPt(d))}${d === h ? ' · hoje' : ''}</h4>${this.d.ementa.filter(e => e.data === d).map(e => `<div class="p-item ${pr.bloqueados.includes(e.id) ? 'p-bloq' : ''}"><div><small>${esc(e.refeicao)}</small><b>${esc(e.prato)}</b>${e.descricao ? `<small>${esc(e.descricao)}</small>` : ''}<small>${e.preco ? this.money(e.preco) : 'Incluído'}</small></div>${e.preco ? tog(e.id, e.prato) : ''}</div>`).join('')}`).join('') : '<p class="p-suave">A escola ainda não publicou a ementa.</p>'}</section>
+      <section class="p-cartao"><h3>🧃 Produtos à venda</h3>${Object.keys(cats).length ? Object.entries(cats).map(([k, l]) => `<h4 class="p-dia">${esc(k)}</h4>${l.map(p => `<div class="p-item ${pr.bloqueados.includes(p.id) ? 'p-bloq' : ''}"><div><b>${esc(p.nome)}</b><small>${this.money(p.precoVenda)}${p.disponivel ? '' : ' · esgotado'}</small></div>${tog(p.id, p.nome)}</div>`).join('')}`).join('') : '<p class="p-suave">Não há produtos à venda.</p>'}</section>`;
+  },
+  ecra_eventos(c) {
+    const h = hoje(), evs = this.d.eventos.filter(e => !e.turmas || !e.turmas.length || e.turmas.includes(c.turma));
+    const prox = evs.filter(e => e.data >= h), pass = evs.filter(e => e.data < h).reverse().slice(0, 5);
+    const card = e => {
+      const r = this.d.respostas.find(x => x.eventoId === e.id && x.criancaId === c.id), cob = this.d.cobrancas.find(x => x.eventoId === e.id && x.criancaId === c.id);
+      const futuro = e.data >= h;
+      return `<section class="p-cartao p-evento"><div class="p-ev-data"><b>${new Date(e.data + 'T00:00:00').getDate()}</b><small>${MESES[Number(e.data.slice(5, 7)) - 1].slice(0, 3)}</small></div><div class="p-ev-corpo">
+        <small>${esc(e.tipo || '')}</small><h3>${esc(e.titulo)}</h3><p>🕘 ${esc(diaPt(e.data))}${e.horaInicio ? ', ' + esc(e.horaInicio) + (e.horaFim ? '–' + esc(e.horaFim) : '') : ''}${e.local ? '<br>📍 ' + esc(e.local) : ''}</p>
+        ${e.descricao ? `<p>${esc(e.descricao)}</p>` : ''}
+        ${e.valor ? `<p>💰 <b>${this.money(e.valor)}</b>${e.prazo ? ' · pagar até ' + esc(dataPt(e.prazo)) : ''} ${cob ? `<span class="p-tag ${this.estadoCob(cob)[1]}">${this.estadoCob(cob)[0]}</span>` : ''}</p>` : '<p>Gratuito</p>'}
+        ${futuro ? `<div class="p-resp"><button class="p-btn ${r && r.resposta === 'Vai' ? 'prim' : ''}" onclick="P.responder('${esc(e.id)}','Vai')">✔ Vai participar</button><button class="p-btn ${r && r.resposta === 'Não vai' ? 'prim' : ''}" onclick="P.responder('${esc(e.id)}','Não vai')">Não vai</button></div>` : ''}</div></section>`;
+    };
+    return (prox.length ? prox.map(card).join('') : '<section class="p-cartao"><p class="p-suave">Não há eventos marcados.</p></section>') + (pass.length ? '<h4 class="p-dia">Eventos passados</h4>' + pass.map(card).join('') : '');
+  },
+  ecra_alertas(c) {
+    const l = this.d.notificacoes.filter(n => n.criancaId === c.id);
+    const ic = { entrada: '🟢', saida: '🔵', compra: '🛒', carregamento: '💳', saldo_baixo: '⚠️', saldo_esgotado: '🔴', saldo_insuficiente: '🔴', produto_bloqueado: '⛔', limite_diario: '⚠️', evento: '🎉', aviso: '📣', pagamento: '✅', propina: '💰' };
+    return `<section class="p-cartao">${l.length ? l.map(n => `<div class="p-alerta ${n.lida ? '' : 'nova'}"><span>${ic[n.tipo] || '🔔'}</span><div><b>${esc(n.titulo)}</b><p>${esc(n.mensagem)}</p><small>${esc(dataPt(n.data))} ${esc(n.hora || '')}</small></div></div>`).join('') : '<p class="p-suave">Sem alertas.</p>'}</section>`;
+  },
+  ecra_conta() {
+    const perm = 'Notification' in window ? Notification.permission : 'indisponivel';
+    return `<section class="p-cartao"><h3>${esc(this.d.encarregado.nome)}</h3><p class="p-suave">Telefone ${esc(this.d.encarregado.telefone)}</p></section>
+      <section class="p-cartao"><h3>Notificações</h3><p class="p-suave">Com a app aberta, o telemóvel avisa quando chega um alerta novo (entrada, saída, saldo, compras bloqueadas).</p>
+        ${perm === 'granted' ? '<p class="p-ok">✔ Ativadas</p>' : perm === 'indisponivel' ? '<p class="p-suave">Não disponível neste telemóvel.</p>' : `<button class="p-btn prim" onclick="P.pedirNotificacoes()">Ativar notificações</button>`}</section>
+      <section class="p-cartao"><h3>Mudar PIN</h3><form id="f-pin" class="p-form"><input name="atual" type="password" inputmode="numeric" placeholder="PIN atual" required><input name="novo" type="password" inputmode="numeric" placeholder="Novo PIN (6 números)" pattern="\\d{6}" required><button class="p-btn prim" type="submit">Mudar PIN</button></form></section>
+      <section class="p-cartao"><h3>${esc(this.d.escola.nome || '')}</h3><p class="p-suave">${esc(this.d.escola.morada || '')}<br>${esc(this.d.escola.telefone || '')}</p></section>
+      <button class="p-btn perigo" onclick="P.sair()">Sair</button>`;
+  }
+};
+
+// formulários das abas (delegação)
+document.addEventListener('submit', e => {
+  if (e.target.id === 'f-limite') { e.preventDefault(); P.guardarLimite(e.target); }
+  if (e.target.id === 'f-pin') { e.preventDefault(); P.mudarPin(e.target); }
+});
+document.addEventListener('DOMContentLoaded', () => P.iniciar());

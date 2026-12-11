@@ -12,6 +12,16 @@ Sistema para gerir a Creche e ATL - Benival, organizado em **4 áreas** e um per
 
 Cada funcionário entra com o seu utilizador e só vê a sua área. O painel inicial mostra os alertas de cada área (propinas em atraso, seguros a expirar, stock baixo, contratos a terminar, reclamações abertas).
 
+## Novidades: cartão do aluno, cantina e app dos pais
+
+- **Cartão do aluno com código QR** (*Administração → Cartões dos alunos*): imprime cartões em tamanho de cartão bancário. No **Posto de entrada**, passar o cartão regista a entrada e depois a saída, e os pais recebem o aviso.
+- **Carteira / saldo** (*Tesouraria → Carteiras*): os pais carregam saldo na tesouraria (com recibo CR numerado). O aluno paga na cantina com o cartão.
+- **Cantina** (app própria, `cantina.html`): **Venda com cartão** de refeições da **ementa** e de produtos do estoque marcados "Vende-se aos alunos". A venda é recusada se o produto estiver bloqueado pelos pais, se o saldo não chegar ou se passar o limite diário, e os pais são avisados.
+- **Eventos** (*Administração → Eventos*): passeios, festas, reuniões, com horário, local e valor. A cobrança é criada sozinha e os pais respondem "Vai / Não vai" na app.
+- **Avisos aos pais** e **App dos encarregados** (*Administração*): acessos por telefone + PIN, carta com código QR para os pais.
+- **App dos encarregados** (`pais.html`): presenças, propinas, saldo e movimentos, limite diário, ementa e produtos com **bloqueio**, eventos e alertas.
+- **Ligação online** (Supabase): todos os computadores e a app dos pais com os mesmos dados. Ver **[LIGACAO-ONLINE.md](LIGACAO-ONLINE.md)**.
+
 ## Aplicações
 
 | Aplicação | Onde | Quem entra |
@@ -20,7 +30,9 @@ Cada funcionário entra com o seu utilizador e só vê a sua área. O painel ini
 | Creche e ATL Benival - Tesouraria | PC (atalho) | Tesouraria e Administrador |
 | Creche e ATL Benival - Estoque | PC (atalho) | Estoque e Administrador |
 | Creche e ATL Benival - Recursos Humanos | PC (atalho) | RH e Administrador |
-| Creche e ATL Benival - Administrador | PC (atalho) **e telemóvel Android / iPhone** | Só o Administrador (vê tudo) |
+| Creche e ATL Benival - Cantina | PC ou tablet (atalho / `cantina.html`) | Cantina e Administrador |
+| Creche e ATL Benival - Administrador | PC (atalho) **e telemóvel Android / iPhone** (`admin.html`) | Só o Administrador (vê tudo) |
+| **Benival Pais** | Telemóvel dos encarregados (`pais.html`) | Encarregados, com telefone + PIN |
 
 Cada app de módulo mostra apenas esse módulo. A app do Administrador (`admin.html`) mostra tudo.
 
@@ -61,6 +73,9 @@ Contas iniciais (**altere as senhas** depois de entrar, no botão "Senha"):
 | tesouraria | tes123 | Tesouraria |
 | estoque | est123 | Estoque |
 | rh | rh123 | Recursos Humanos |
+| cantina | can123 | Cantina |
+
+App dos pais (demonstração, no mesmo aparelho): telefone **923456789**, PIN **123456**.
 
 O sistema arranca com **dados de exemplo**. Para começar a usar a sério: *Administrador → Cópia de segurança → Apagar dados de demonstração*. Depois configure o nome, NIF, WhatsApp, propina padrão e dia de vencimento em *Administrador → Configurações*.
 
@@ -91,6 +106,13 @@ js/modulos/caixa.js           saídas de caixa (vales, prestação de contas, sa
 js/modulos/contabilidade.js   exportação para o contabilista
 js/modulos/viaturas.js        viaturas, documentos, manutenções
 js/exportar.js                gerador de Excel (.xlsx) e CSV, sem internet
+js/modulos/cartao.js          cartão QR, posto de entrada, venda com cartão, carteiras
+js/modulos/cantina.js         ementa da cantina
+js/modulos/pais-escola.js     notificações, acessos dos pais, eventos, avisos
+js/nuvem.js                   sincronização online (Supabase)
+js/pais.js, pais.html         app dos encarregados
+js/vendor/qrcode.js           gerador de QR (Kazuhiko Arase, licença MIT)
+supabase.sql                  base de dados online + regras de segurança
 js/modulos/estoque.js         produtos e movimentos
 js/modulos/rh.js              funcionários, ausências, salários
 js/modulos/administrador.js   painel, utilizadores, configurações, cópias
@@ -103,14 +125,11 @@ Cada módulo é independente e regista as suas páginas em `Pages`. Para acresce
 
 ## Importante: onde ficam os dados
 
-Nesta versão os dados ficam guardados **no navegador do computador onde o sistema é usado** (localStorage):
-
-- Os módulos instalados **no mesmo computador** partilham os dados.
-- **Computadores diferentes e o telemóvel têm dados separados.** Se a secretaria e a tesouraria usarem PCs diferentes, não veem os mesmos registos, e a app do Administrador no telemóvel não vê o que foi registado no PC. Para já, instale os módulos todos num único computador, ou passe os dados com *Cópia de segurança → Descarregar* num lado e *Importar* no outro.
-- Limpar o histórico/dados do navegador apaga os registos. Faça **cópias de segurança** regularmente (*Administrador → Cópia de segurança → Descarregar cópia*).
-- O login separa as áreas para organizar o trabalho, mas não é segurança forte: alguém com conhecimentos técnicos e acesso ao computador consegue ver os dados.
-
-**Próximo passo recomendado:** ligar o sistema a uma base de dados online (por exemplo Supabase ou Firebase). Assim todos os computadores e telemóveis partilham os mesmos dados, com login seguro e cópias automáticas. A estrutura do código (`DB.list / get / insert / update / remove`) já está preparada para essa troca.
+- **Sem ligação online:** os dados ficam no navegador de cada computador. Os módulos instalados no mesmo computador partilham os dados, mas computadores diferentes não. A app dos pais só funciona em modo de demonstração.
+- **Com ligação online** ([LIGACAO-ONLINE.md](LIGACAO-ONLINE.md)): todos os computadores, o telemóvel do Administrador e a app dos pais usam os mesmos dados. A sincronização é feita de 15 em 15 segundos e sempre que se grava. Sem internet, o sistema continua a funcionar e envia tudo quando a internet voltar.
+- Os pais nunca acedem diretamente à base de dados: só às funções `pais_*` de `supabase.sql`, que devolvem apenas os dados dos seus filhos. Estas regras foram testadas.
+- O login dos funcionários separa as áreas para organizar o trabalho. A proteção dos dados online é feita pela conta da creche no Supabase.
+- Faça **cópias de segurança** regularmente (*Administrador → Cópia de segurança → Descarregar cópia*).
 
 ## Notas
 

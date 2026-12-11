@@ -35,7 +35,8 @@ const Util = {
 const DB = {
   KEY: 'creche_gestao_v1',
   COLECOES: ['users', 'criancas', 'presencas', 'rotas', 'reclamacoes', 'cobrancas', 'faturas',
-    'despesas', 'produtos', 'movimentos', 'funcionarios', 'ausencias', 'salarios', 'viaturas', 'manutencoes', 'presencasFunc', 'saidasCaixa', 'reforcosCaixa'],
+    'despesas', 'produtos', 'movimentos', 'funcionarios', 'ausencias', 'salarios', 'viaturas', 'manutencoes', 'presencasFunc', 'saidasCaixa', 'reforcosCaixa',
+    'movimentosCarteira', 'preferenciasPais', 'acessosPais', 'pinsPais', 'eventos', 'respostasEventos', 'notificacoes', 'ementa'],
   data: null,
 
   configPadrao() {
@@ -43,7 +44,7 @@ const DB = {
       nome: 'Creche e ATL - Benival', nif: '', morada: 'Zango II, depois do Banco Sol na pedonal da Unitel, depois da loja da Coca-Cola',
       telefone: '929 294 464', whatsapp: '929294464', email: '',
       moeda: 'Kz', indicativo: '244', diaVencimento: 10, propinaPadrao: 35000,
-      faturacaoAuto: true, serieFatura: 'FR', anoFatura: String(new Date().getFullYear()), proxFatura: 1,
+      faturacaoAuto: true, saldoMinimo: 500, iban: '', linkAppPais: '', serieFatura: 'FR', anoFatura: String(new Date().getFullYear()), proxFatura: 1,
       turmas: ['Berçário', '1 ano', '2 anos', '3 anos', '4 anos', '5 anos']
     };
   },
@@ -71,9 +72,11 @@ const DB = {
     });
     if (typeof this.data.config.turmas === 'string') this.data.config.turmas = this.data.config.turmas.split(',').map(s => s.trim()).filter(Boolean);
   },
-  save() {
+  // interno = true: gravação feita pela própria sincronização (não volta a enviar)
+  save(interno) {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); }
     catch (e) { console.error(e); if (window.UI) UI.toast('Não foi possível guardar os dados neste navegador.', 'erro'); }
+    if (!interno && window.Nuvem) Nuvem.agendar();
   },
   list(col) { return this.data[col] || []; },
   get(col, id) { return this.list(col).find(x => x.id === id); },
@@ -88,7 +91,8 @@ const DB = {
       u('Secretaria (Administração)', 'administracao', 'adm123', 'administracao'),
       u('Tesoureiro(a)', 'tesouraria', 'tes123', 'tesouraria'),
       u('Responsável do Estoque', 'estoque', 'est123', 'estoque'),
-      u('Recursos Humanos', 'rh', 'rh123', 'rh')
+      u('Recursos Humanos', 'rh', 'rh123', 'rh'),
+      u('Cantina', 'cantina', 'can123', 'cantina')
     ];
   },
 

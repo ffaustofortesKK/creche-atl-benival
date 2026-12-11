@@ -9,14 +9,15 @@
 
 const MENU = [
   { titulo: null, itens: ['painel'] },
-  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'transporte', 'viaturas', 'reclamacoes'] },
-  { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'caixa', 'despesas', 'contabilidade'] },
+  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'acessosPais', 'reclamacoes'] },
+  { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
+  { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa'] },
   { titulo: 'Estoque', area: 'estoque', itens: ['produtos', 'movimentos'] },
   { titulo: 'Recursos Humanos', area: 'rh', itens: ['funcionarios', 'presencasFunc', 'ausencias', 'salarios'] },
   { titulo: 'Administrador', area: 'admin', itens: ['utilizadores', 'configuracoes', 'backup'] }
 ];
 
-const MODULOS = { administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', admin: 'Administrador' };
+const MODULOS = { administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina', admin: 'Administrador' };
 
 const App = {
   user: null,
@@ -46,7 +47,17 @@ const App = {
   init(reiniciar) {
     if (!reiniciar) DB.load();
     if (DB.data.demo) { delete DB.data.demo; Tes.prepararDemo(); DB.save(); }
+    // dados de exemplo das funções novas (cartão, carteira, cantina, eventos), só na base de demonstração
+    if (!DB.data.config.demoPaisFeito) {
+      DB.data.config.demoPaisFeito = true;
+      if (DB.list('criancas').some(c => c.nome === 'Ana Sofia Mendes') && !DB.list('movimentosCarteira').length) {
+        PaisEscola.prepararDemo(); Cantina.prepararDemo();
+        if (!DB.list('users').some(u => u.perfil === 'cantina')) DB.data.users.push({ id: Util.uid(), nome: 'Cantina', username: 'cantina', senha: Util.hash('can123'), perfil: 'cantina', ativo: true });
+      }
+      DB.save();
+    }
     if (DB.data.config.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
+    Notif.limpar();
     this.user = null;
     let id = null; try { id = sessionStorage.getItem(this.chaveSessao) || localStorage.getItem(this.chaveSessao); } catch (e) { }
     const u = id && DB.get('users', id); if (u && u.ativo && this.podeEntrar(u)) this.user = u;
@@ -55,6 +66,7 @@ const App = {
       document.addEventListener('keydown', e => { if (e.key === 'Escape') UI.fechar(); });
       window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.instalarEvento = e; this.render(); });
       this.registarServiceWorker();
+      Nuvem.iniciar();
       this.iniciado = true;
     }
     document.title = DB.data.config.nome + (this.modulo ? ' — ' + MODULOS[this.modulo] : ' — Gestão');
@@ -71,6 +83,15 @@ const App = {
     if (!this.instalarEvento) return;
     this.instalarEvento.prompt();
     this.instalarEvento.userChoice.finally(() => { this.instalarEvento = null; this.render(); });
+  },
+  // depois de receber dados da nuvem: atualiza o ecrã se ninguém estiver a escrever
+  atualizarSeLivre() {
+    if (!this.user) return;
+    if (document.getElementById('modal-root').innerHTML) return;
+    const a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.id !== 'leitor-input' && a.value) return;
+    const u = DB.get('users', this.user.id); if (u) this.user = u;
+    this.render();
   },
   emModoApp() { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } },
   ehIphone() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
@@ -103,6 +124,7 @@ const App = {
       funcionarios: RH.alertasContrato().length,
       criancas: Adm.alertasSeguro().length,
       viaturas: Via.alertas().length,
+      carteiras: DB.list('criancas').filter(c => c.ativo && c.cartao && Carteira.saldo(c.id) <= 0).length,
       caixa: Cx.abertas().length,
       presencasFunc: RH.faltasHoje().length
     };
@@ -117,7 +139,7 @@ const App = {
   renderLogin() {
     const cfg = DB.data.config, m = this.modulo;
     const contas = [['admin', 'admin123', 'Administrador (tudo)', 'admin'], ['administracao', 'adm123', 'Administração', 'administracao'],
-      ['tesouraria', 'tes123', 'Tesouraria', 'tesouraria'], ['estoque', 'est123', 'Estoque', 'estoque'], ['rh', 'rh123', 'Recursos Humanos', 'rh']]
+      ['tesouraria', 'tes123', 'Tesouraria', 'tesouraria'], ['estoque', 'est123', 'Estoque', 'estoque'], ['rh', 'rh123', 'Recursos Humanos', 'rh'], ['cantina', 'can123', 'Cantina', 'cantina']]
       .filter(c => this.podeEntrar({ perfil: c[3] }));
     const dicaIphone = this.ehIphone() && !this.emModoApp()
       ? `<p class="dica-instalar">No iPhone: toque em <strong>Partilhar</strong> (quadrado com seta) e depois em <strong>Adicionar ao ecrã principal</strong> para instalar a app.</p>` : '';
@@ -149,10 +171,11 @@ const App = {
       <div class="principal"><header class="topo">
         <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('lateral').classList.toggle('aberta')">☰</button>
         <div class="topo-titulo">${p.icone} ${UI.esc(p.titulo)}</div>
-        <div class="topo-user">${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
+        <div class="topo-user"><span id="estado-nuvem"></span>${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
           <button class="btn peq" onclick="Admin.minhaSenha()">Senha</button><button class="btn peq" onclick="App.sair()">Sair</button></div></header>
         <main id="conteudo"></main></div></div>`;
     p.render(document.getElementById('conteudo'));
+    Nuvem.mostrarEstado();
   }
 };
 

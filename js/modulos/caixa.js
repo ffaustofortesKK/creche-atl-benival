@@ -17,9 +17,10 @@ const Cx = {
   abertas() { return DB.list('saidasCaixa').filter(s => s.estado === 'Por justificar'); },
   atrasadas() { return this.abertas().filter(s => Util.diffDias(s.data, Util.hoje()) > 2); },
 
-  // Dinheiro que deve estar no caixa: reforços + pagamentos em numerário − despesas em numerário − saídas ainda por justificar
+  // Dinheiro que deve estar no caixa: reforços + pagamentos e carregamentos de saldo em numerário − devoluções − despesas em numerário − saídas por justificar
   saldo() {
-    const ent = Util.soma(DB.list('reforcosCaixa'), 'valor') + Util.soma(DB.list('faturas').filter(f => !f.anulada && f.metodo === 'Numerário'), 'total');
+    const cart = DB.list('movimentosCarteira').filter(m => m.metodo === 'Numerário' && (m.tipo === 'Carregamento' || m.tipo === 'Devolução'));
+    const ent = Util.soma(DB.list('reforcosCaixa'), 'valor') + Util.soma(DB.list('faturas').filter(f => !f.anulada && f.metodo === 'Numerário'), 'total') + Util.soma(cart, 'valor');
     const sai = Util.soma(DB.list('despesas').filter(d => d.metodo === 'Numerário'), 'valor') + Util.soma(this.abertas(), 'valor');
     return ent - sai;
   },

@@ -3,7 +3,7 @@
    Utilizadores e perfis, configurações da creche, cópias de segurança
    ========================================================= */
 
-const PERFIS = { admin: 'Administrador (acesso total)', administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos' };
+const PERFIS = { admin: 'Administrador (acesso total)', administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina' };
 
 const Admin = {
   /* ================= PAINEL ================= */
@@ -55,7 +55,7 @@ const Admin = {
   renderUtilizadores(el) {
     el.innerHTML = UI.cabecalho('Utilizadores e acessos', 'Cada pessoa entra com o seu utilizador e só vê a sua área. O Administrador vê tudo.',
       `<button class="btn prim" onclick="Admin.formUser()">+ Novo utilizador</button>`) +
-      `<div class="perfis-info">${Object.entries({ admin: 'Tudo: Administração, Tesouraria, Estoque, RH e configurações', administracao: 'Crianças, entradas e saídas, transporte, reclamações', tesouraria: 'Propinas, pagamentos, faturas, despesas', estoque: 'Produtos e movimentos de estoque', rh: 'Funcionários, férias e faltas, salários' }).map(([k, v]) => `<div><strong>${PERFIS[k]}</strong><small>${v}</small></div>`).join('')}</div>` +
+      `<div class="perfis-info">${Object.entries({ admin: 'Tudo: Administração, Tesouraria, Estoque, RH e configurações', administracao: 'Crianças, posto de entrada com cartão, cartões, transporte, eventos, avisos e app dos pais', tesouraria: 'Propinas, faturas, carteiras (saldo), caixa, despesas, contabilidade', estoque: 'Produtos e movimentos de estoque', rh: 'Funcionários, presenças e faltas, férias, salários', cantina: 'Venda com cartão e ementa da cantina' }).map(([k, v]) => `<div><strong>${PERFIS[k]}</strong><small>${v}</small></div>`).join('')}</div>` +
       UI.tabela(['Nome', 'Utilizador', 'Perfil', 'Estado', ''], DB.list('users').map(x => [
         `<strong>${UI.esc(x.nome)}</strong>${x.id === App.user.id ? ' ' + UI.badge('Você', 'azul') : ''}`, `<code>${UI.esc(x.username)}</code>`, UI.esc(PERFIS[x.perfil]),
         x.ativo ? UI.badge('Ativo', 'verde') : UI.badge('Bloqueado', 'cinza'),
@@ -114,9 +114,14 @@ const Admin = {
         UI.campo('Dia de vencimento das propinas', 'diaVencimento', c.diaVencimento, { tipo: 'number', min: 1, ajuda: 'Entre 1 e 28' }) +
         UI.campo('Propina mensal padrão', 'propinaPadrao', c.propinaPadrao, { tipo: 'number', min: 0 }) +
         UI.campo('Série das faturas', 'serieFatura', c.serieFatura) + UI.campo('Próximo número de fatura', 'proxFatura', c.proxFatura, { tipo: 'number', min: 1 }) +
+        UI.campo('IBAN da creche (mostrado aos pais para pagamentos e carregamentos)', 'iban', c.iban, { largo: true }) +
         UI.campo('Faturação automática: criar sozinho as propinas e o transporte de cada mês', 'faturacaoAuto', c.faturacaoAuto, { tipo: 'checkbox', largo: true }))}
+      ${UI.grupo('Cartão do aluno e app dos pais',
+        UI.campo(`Avisar os pais quando o saldo ficar abaixo de (${c.moeda})`, 'saldoMinimo', c.saldoMinimo, { tipo: 'number', min: 0 }) +
+        UI.campo('Endereço da app dos pais', 'linkAppPais', c.linkAppPais, { largo: true, ph: 'https://ffaustofortesKK.github.io/creche-atl-benival/pais.html', ajuda: 'Deixe vazio para usar o endereço do GitHub Pages' }))}
       ${UI.grupo('Turmas', UI.campo('Turmas (separadas por vírgula)', '_turmas', c.turmas.join(', '), { largo: true }))}
-      <div class="acoes"><button type="submit" class="btn prim">Guardar configurações</button></div></form>`;
+      <div class="acoes"><button type="submit" class="btn prim">Guardar configurações</button></div></form><br>${Nuvem.htmlConfig()}`;
+    const fn = document.getElementById('form-nuvem'); if (fn) fn.addEventListener('submit', e => { e.preventDefault(); this.ligarNuvem(e.target); });
     document.getElementById('form-config').addEventListener('submit', e => {
       e.preventDefault();
       const d = UI.lerForm(e.target);
@@ -126,6 +131,23 @@ const Admin = {
       if (d.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
       UI.toast('Configurações guardadas.'); App.render();
     });
+  },
+
+  async ligarNuvem(f) {
+    const d = UI.lerForm(f), chave = f.elements._chave.value.trim(), senha = f.elements._senha.value;
+    const botao = f.querySelector('button[type=submit]'); botao.disabled = true; botao.textContent = 'A ligar…';
+    try {
+      await Nuvem.ligar(d.url, chave, d.email, senha, d.modo);
+      UI.toast('Ligação online ativa.');
+      if (d.modo === 'receber') { UI.toast('Dados recebidos. Entre de novo.'); App.sair(); return; }
+      App.render();
+    } catch (e) {
+      Nuvem.cfg = null; botao.disabled = false; botao.textContent = 'Ligar';
+      UI.toast('Não foi possível ligar: ' + (e.message || e), 'erro');
+    }
+  },
+  desligarNuvem() {
+    UI.confirmar('Desligar a ligação online neste aparelho? Os dados ficam neste aparelho, mas deixam de sincronizar.', () => { Nuvem.desligar(); UI.toast('Ligação desligada.'); App.render(); }, 'Desligar');
   },
 
   /* ================= CÓPIA DE SEGURANÇA ================= */

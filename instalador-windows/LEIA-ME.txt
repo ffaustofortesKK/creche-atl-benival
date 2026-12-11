@@ -7,16 +7,18 @@ CRECHE E ATL - BENIVAL - GESTAO  |  Instalacao no computador (Windows 10 / 11)
    "Mais informacoes" e depois "Executar mesmo assim").
 3. Escolha os modulos para ESTE computador:
       1 - Administracao      4 - Recursos Humanos
-      2 - Tesouraria         5 - Administrador (ve tudo)
-      3 - Estoque            Enter = todos
+      2 - Tesouraria         5 - Cantina
+      3 - Estoque            6 - Administrador (ve tudo)
+      Enter = todos
 4. Use os atalhos "Creche e ATL Benival - ..." no Ambiente de Trabalho.
 
 Contas iniciais:  admin/admin123   administracao/adm123   tesouraria/tes123
-                  estoque/est123   rh/rh123     (altere as senhas!)
+                  estoque/est123   rh/rh123   cantina/can123     (altere as senhas!)
 
 IMPORTANTE - DADOS
 Os modulos instalados no MESMO computador partilham os mesmos dados.
-Computadores diferentes (e o telemovel) tem dados separados nesta versao.
+Para todos os computadores, telemoveis e a app dos pais verem os mesmos
+dados, ligue a "Ligacao online" (guia LIGACAO-ONLINE.md no GitHub).
 Faca copias de seguranca: modulo Administrador > Copia de seguranca.
 
 Para desinstalar: Menu Iniciar > Creche e ATL Benival > Desinstalar.

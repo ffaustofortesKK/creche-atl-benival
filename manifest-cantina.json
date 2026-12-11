@@ -1,0 +1,30 @@
+{
+  "id": "atl-benival-cantina",
+  "name": "Creche e ATL - Benival — Cantina",
+  "short_name": "Benival Cantina",
+  "lang": "pt",
+  "start_url": "./cantina.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f2e2b",
+  "icons": [
+    {
+      "src": "icons/cantina-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/cantina-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/cantina-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Venda com o cartão do aluno e ementa da cantina."
+}
