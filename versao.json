@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.11.7",
+  "versao": "2026.12.11.8",
   "data": "2026-12-11",
   "notas": [
+    "Correção: o código QR e o link da app dos pais apontam sempre para o endereço público da app",
     "O módulo \"Administração\" passa a chamar-se \"Secretaria\"",
     "Site da creche (atividades, mapa, contactos, novidades, galeria, quadro de honra, festa, sugestões e reclamações)",
     "Ao registar um aluno: cartão e acesso do encarregado à app criados logo",

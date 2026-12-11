@@ -29,7 +29,9 @@ const PaisEscola = {
   linkApp() {
     const cfg = DB.data.config;
     let base = cfg.linkAppPais || '';
-    if (!base) { try { if (/^https?:/.test(location.protocol)) base = location.href.replace(/[^/]*([?#].*)?$/, '') + 'pais.html'; } catch (e) { } }
+    // Só usa o endereço atual quando o sistema está aberto no próprio site da creche (GitHub Pages).
+    // Aberto no PC, na pré-visualização ou noutro sítio, usa sempre o endereço público da app.
+    if (!base) { try { if (/\.github\.io$/i.test(location.hostname)) base = location.href.replace(/[^/]*([?#].*)?$/, '') + 'pais.html'; } catch (e) { } }
     if (!base) base = 'https://ffaustofortesKK.github.io/creche-atl-benival/pais.html';
     const s = Nuvem.codigoPais();
     return s ? base + '#s=' + s : base;
