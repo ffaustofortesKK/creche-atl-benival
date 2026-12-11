@@ -17,6 +17,9 @@ Cada funcionário entra com o seu utilizador e só vê a sua área. O painel ini
 - **Cartão do aluno com código QR** (*Administração → Cartões dos alunos*): imprime cartões em tamanho de cartão bancário. No **Posto de entrada**, passar o cartão regista a entrada e depois a saída, e os pais recebem o aviso.
 - **Carteira / saldo** (*Tesouraria → Carteiras*): os pais carregam saldo na tesouraria (com recibo CR numerado). O aluno paga na cantina com o cartão.
 - **Cantina** (app própria, `cantina.html`): **Venda com cartão** de refeições da **ementa** e de produtos do estoque marcados "Vende-se aos alunos". A venda é recusada se o produto estiver bloqueado pelos pais, se o saldo não chegar ou se passar o limite diário, e os pais são avisados.
+- **Alergias**: produtos e pratos têm alergénios (marcados ou detetados no nome e nos ingredientes). Se a ficha da criança tiver essa alergia, a cantina recusa a venda e os pais recebem um alerta.
+- **Produtos da cantina** (*Cantina → Produtos da cantina*): bebidas, refeições, sobremesas, snacks, fruta…, com preço, alergénios e controlo de stock opcional.
+- **Ficha preenchida pelos pais**: na app, os pais atualizam a saúde, o seguro e os autorizados a recolher. Saúde e seguro entram logo; os autorizados precisam da confirmação da secretaria (*Administração → Fichas dos pais*).
 - **Eventos** (*Administração → Eventos*): passeios, festas, reuniões, com horário, local e valor. A cobrança é criada sozinha e os pais respondem "Vai / Não vai" na app.
 - **Avisos aos pais** e **App dos encarregados** (*Administração*): acessos por telefone + PIN, carta com código QR para os pais.
 - **App dos encarregados** (`pais.html`): presenças, propinas, saldo e movimentos, limite diário, ementa e produtos com **bloqueio**, eventos e alertas.
@@ -107,7 +110,8 @@ js/modulos/contabilidade.js   exportação para o contabilista
 js/modulos/viaturas.js        viaturas, documentos, manutenções
 js/exportar.js                gerador de Excel (.xlsx) e CSV, sem internet
 js/modulos/cartao.js          cartão QR, posto de entrada, venda com cartão, carteiras
-js/modulos/cantina.js         ementa da cantina
+js/modulos/cantina.js         ementa e produtos da cantina
+js/alergias.js                deteção de alergénios (escola e app dos pais)
 js/modulos/pais-escola.js     notificações, acessos dos pais, eventos, avisos
 js/nuvem.js                   sincronização online (Supabase)
 js/pais.js, pais.html         app dos encarregados

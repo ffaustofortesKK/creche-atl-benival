@@ -54,7 +54,8 @@ const Fonte = {
       return {
         encarregado: { nome: a.nome, telefone: tel },
         escola: { nome: cfg.nome, telefone: cfg.telefone, whatsapp: cfg.whatsapp, morada: cfg.morada, moeda: cfg.moeda, iban: cfg.iban, indicativo: cfg.indicativo },
-        criancas: DB.list('criancas').filter(c => ids.includes(c.id)).map(c => ({ id: c.id, nome: c.nome, turma: c.turma, dataNasc: c.dataNasc, cartao: c.cartao && c.cartao.codigo, alergias: c.saude && c.saude.alergias, transporte: !!(c.transporte && c.transporte.usa) })),
+        criancas: DB.list('criancas').filter(c => ids.includes(c.id)).map(c => ({ id: c.id, nome: c.nome, turma: c.turma, dataNasc: c.dataNasc, cartao: c.cartao && c.cartao.codigo, alergias: c.saude && c.saude.alergias, transporte: !!(c.transporte && c.transporte.usa), saude: c.saude || {}, seguro: c.seguro || {}, autorizados: c.autorizados || '' })),
+        pedidos: DB.list('pedidosPerfil').filter(de).sort((x, y) => (y.data + y.hora).localeCompare(x.data + x.hora)).slice(0, 30),
         cobrancas: ord(DB.list('cobrancas').filter(c => de(c) && !c.anulada), 'vencimento'),
         faturas: ord(DB.list('faturas').filter(de), 'data').slice(0, 60),
         movimentos: DB.list('movimentosCarteira').filter(de).sort((x, y) => (y.data + (y.hora || '')).localeCompare(x.data + (x.hora || ''))),
@@ -63,8 +64,8 @@ const Fonte = {
         preferencias: prefs,
         eventos: DB.list('eventos').filter(e => e.data >= Util.addDias(h, -60)).sort((x, y) => x.data.localeCompare(y.data)),
         respostas: DB.list('respostasEventos').filter(de),
-        ementa: DB.list('ementa').filter(e => e.data >= Util.addDias(h, -1) && e.data <= Util.addDias(h, 14)).map(e => ({ id: e.id, data: e.data, refeicao: e.refeicao, prato: e.prato, descricao: e.descricao, preco: Number(e.preco) || 0, disponivel: e.disponivel !== false, ordem: e.ordem })).sort((x, y) => (x.data + (x.ordem || 0)).localeCompare(y.data + (y.ordem || 0))),
-        produtos: DB.list('produtos').filter(p => p.venda && Number(p.precoVenda) > 0).map(p => ({ id: p.id, nome: p.nome, categoria: p.categoria, precoVenda: Number(p.precoVenda), disponivel: Number(p.quantidade) > 0 }))
+        ementa: DB.list('ementa').filter(e => e.data >= Util.addDias(h, -1) && e.data <= Util.addDias(h, 14)).map(e => ({ id: e.id, data: e.data, refeicao: e.refeicao, prato: e.prato, descricao: e.descricao, preco: Number(e.preco) || 0, disponivel: e.disponivel !== false, ordem: e.ordem, alergenios: e.alergenios || [] })).sort((x, y) => (x.data + (x.ordem || 0)).localeCompare(y.data + (y.ordem || 0))),
+        produtos: DB.list('produtos').filter(p => p.venda && Number(p.precoVenda) > 0).map(p => ({ id: p.id, nome: p.nome, categoria: p.categoria, precoVenda: Number(p.precoVenda), descricao: p.descricao || '', alergenios: p.alergenios || [], disponivel: p.controlaStock === false || Number(p.quantidade) > 0 }))
       };
     },
     prefs(cid) { let p = DB.get('preferenciasPais', cid); if (!p) { p = { id: cid, bloqueados: [], limiteDiario: 0 }; DB.data.preferenciasPais.push(p); } if (!Array.isArray(p.bloqueados)) p.bloqueados = []; return p; },
@@ -76,6 +77,12 @@ const Fonte = {
       this.filho(token, cid); const id = ev + '_' + cid, a = DB.list('acessosPais').find(x => x.telefone === this.tel(token));
       const d = { id, eventoId: ev, criancaId: cid, resposta: r, data: hoje(), por: a.nome }, i = DB.data.respostasEventos.findIndex(x => x.id === id);
       if (i >= 0) DB.data.respostasEventos[i] = d; else DB.data.respostasEventos.push(d); DB.save(); return d;
+    },
+    atualizarPerfil(token, cid, tipo, dados) {
+      this.filho(token, cid); if (!['saude', 'seguro', 'autorizados'].includes(tipo)) throw new Error('Tipo inválido');
+      const a = DB.list('acessosPais').find(x => x.telefone === this.tel(token));
+      const d = { id: Util.uid(), criancaId: cid, tipo, dados, por: a.nome, telefone: a.telefone, data: hoje(), hora: Util.agora(), estado: 'Pendente' };
+      DB.data.pedidosPerfil.push(d); DB.save(); return d;
     },
     mudarPin(token, atual, novo) {
       const tel = this.tel(token);
@@ -92,6 +99,7 @@ const Fonte = {
   async limite(t, c, v) { return this.online() ? this.rpc('pais_limite', { p_token: t, p_crianca: c, p_valor: v }) : this.local.limite(t, c, v); },
   async lidas(t, ids) { return this.online() ? this.rpc('pais_marcar_lidas', { p_token: t, p_ids: ids }) : this.local.lidas(t, ids); },
   async responder(t, e, c, r) { return this.online() ? this.rpc('pais_responder_evento', { p_token: t, p_evento: e, p_crianca: c, p_resposta: r }) : this.local.responder(t, e, c, r); },
+  async atualizarPerfil(t, c, tipo, d) { return this.online() ? this.rpc('pais_atualizar_perfil', { p_token: t, p_crianca: c, p_tipo: tipo, p_dados: d }) : this.local.atualizarPerfil(t, c, tipo, d); },
   async mudarPin(t, a, n) { return this.online() ? this.rpc('pais_mudar_pin', { p_token: t, p_atual: a, p_novo: n }) : this.local.mudarPin(t, a, n); },
   async sair(t) { if (this.online()) { try { await this.rpc('pais_sair', { p_token: t }); } catch (e) { } } }
 };
@@ -168,12 +176,36 @@ const P = {
     try { await Fonte.mudarPin(this.sessao.token, f.atual.value, f.novo.value); this.toast('PIN alterado.'); f.reset(); }
     catch (e) { this.toast(e.message, true); }
   },
+  async enviarFicha(f) {
+    const tipo = f.dataset.tipo, el = f.elements, txt = n => (el[n] ? el[n].value.trim() : '');
+    let dados;
+    if (tipo === 'saude') dados = { tipoSanguineo: txt('tipoSanguineo'), alergias: txt('alergias'), medicacao: txt('medicacao'), doencas: txt('doencas'), hospital: txt('hospital'), contactoEmergencia: txt('contactoEmergencia'), vacinas: !!(el.vacinas && el.vacinas.checked) };
+    else if (tipo === 'seguro') dados = { tem: !!el.tem.checked, seguradora: txt('seguradora'), apolice: txt('apolice'), cobertura: txt('cobertura'), validade: txt('validade'), contacto: txt('contacto') };
+    else {
+      const linhas = this.lerAutorizados();
+      if (linhas.some(l => !l.nome || !l.telefone)) { this.toast('Em cada pessoa, preencha o nome e o telefone.', true); return; }
+      dados = { autorizados: linhas.map(l => `${l.nome}${l.parentesco ? ' (' + l.parentesco + ')' : ''} — ${l.telefone}${l.bi ? ' — BI ' + l.bi : ''}`).join('\n') };
+    }
+    const b = f.querySelector('button[type=submit]'); b.disabled = true;
+    try {
+      const p = await Fonte.atualizarPerfil(this.sessao.token, this.filho, tipo, dados);
+      this.d.pedidos = [p].concat(this.d.pedidos || []);
+      this.toast(tipo === 'autorizados' ? 'Enviado. A secretaria vai confirmar.' : 'Enviado. A ficha é atualizada em breve.');
+      this.autRows = null; this.render();
+    } catch (e) { this.toast(e.message, true); b.disabled = false; }
+  },
+  lerAutorizados() {
+    return [...document.querySelectorAll('.p-aut')].map(r => ({ nome: r.querySelector('[data-k=nome]').value.trim(), parentesco: r.querySelector('[data-k=parentesco]').value.trim(), telefone: r.querySelector('[data-k=telefone]').value.trim(), bi: r.querySelector('[data-k=bi]').value.trim() }))
+      .filter(l => l.nome || l.telefone || l.bi);
+  },
+  addAutorizado() { this.autRows = this.lerAutorizados(); this.autRows.push({ nome: '', parentesco: '', telefone: '', bi: '' }); this.render(); },
+  remAutorizado(i) { this.autRows = this.lerAutorizados(); this.autRows.splice(i, 1); this.render(); },
   async pedirNotificacoes() {
     if (!('Notification' in window)) { this.toast('Este telemóvel não permite notificações nesta app.', true); return; }
     const r = await Notification.requestPermission(); this.toast(r === 'granted' ? 'Notificações ativadas.' : 'Notificações não autorizadas.', r !== 'granted'); this.render();
   },
   ir(aba) { this.aba = aba; if (aba === 'alertas') this.marcarLidas(); this.render(); window.scrollTo(0, 0); },
-  escolherFilho(id) { this.filho = id; this.render(); },
+  escolherFilho(id) { this.filho = id; this.autRows = null; this.render(); },
 
   /* ---------- Ecrãs ---------- */
   render() {
@@ -221,6 +253,7 @@ const P = {
         <div class="p-linhas"><div><span>Entrada</span><b>${esc(p && p.entrada || '—')}</b></div><div><span>Saída</span><b>${esc(p && p.saida || '—')}</b></div></div></section>
       <div class="p-grelha"><button class="p-cartao p-kpi" onclick="P.ir('carteira')"><small>Saldo do cartão</small><strong class="${s <= 0 ? 'neg' : ''}">${this.money(s)}</strong></button>
         <button class="p-cartao p-kpi ${atr.length ? 'alerta' : ''}" onclick="P.ir('propinas')"><small>${atr.length ? 'Em atraso' : 'Por pagar'}</small><strong>${this.money((atr.length ? atr : pend).reduce((t, x) => t + Number(x.valor), 0))}</strong></button></div>
+      <button class="p-cartao p-link" onclick="P.ir('ficha')"><span>📋</span><div><b>Ficha de ${esc(c.nome.split(' ')[0])}</b><small>Saúde, autorizados a recolher e seguro</small></div><span>›</span></button>
       ${ementa.length ? `<section class="p-cartao"><h3>🍽️ Ementa de hoje</h3>${ementa.map(e => `<div class="p-item"><div><small>${esc(e.refeicao)}</small><b>${esc(e.prato)}</b></div></div>`).join('')}</section>` : ''}
       ${ev.length ? `<section class="p-cartao"><h3>🎉 Próximos eventos</h3>${ev.map(e => `<div class="p-item" onclick="P.ir('eventos')"><div><b>${esc(e.titulo)}</b><small>${esc(diaPt(e.data))}${e.horaInicio ? ' · ' + esc(e.horaInicio) : ''}</small></div>${e.valor ? `<span>${this.money(e.valor)}</span>` : ''}</div>`).join('')}</section>` : ''}
       <section class="p-cartao"><h3>🕘 Entradas e saídas</h3>${hist.length ? hist.map(x => `<div class="p-item"><div><b>${esc(dataPt(x.data))}</b><small>${esc(diaPt(x.data).split(',')[0])}</small></div><span>${esc(x.entrada || '—')} → ${esc(x.saida || '—')}</span></div>`).join('') : '<p class="p-suave">Sem registos.</p>'}</section>`;
@@ -245,11 +278,13 @@ const P = {
   },
   ecra_cantina(c) {
     const pr = this.prefs(c.id), h = hoje(), dias = [...new Set(this.d.ementa.filter(e => e.data >= h).map(e => e.data))].slice(0, 7);
-    const tog = (id, nome) => { const b = pr.bloqueados.includes(id); return `<button class="p-tog ${b ? 'bloq' : ''}" onclick="P.bloquear('${esc(id)}',${!b})" aria-label="${b ? 'Desbloquear' : 'Bloquear'} ${esc(nome)}">${b ? '⛔ Bloqueado' : '✔ Pode comprar'}</button>`; };
+    const alergiaTxt = (c.saude || {}).alergias || c.alergias || '';
+    const alg = item => Alergias.conflito(alergiaTxt, item);
+    const tog = (id, nome, item) => { const a = item ? alg(item) : []; if (a.length) return `<span class="p-tag vermelho p-alg">⚠ Alergia: ${esc(a.join(', '))}<br>A escola não vende</span>`; const b = pr.bloqueados.includes(id); return `<button class="p-tog ${b ? 'bloq' : ''}" onclick="P.bloquear('${esc(id)}',${!b})" aria-label="${b ? 'Desbloquear' : 'Bloquear'} ${esc(nome)}">${b ? '⛔ Bloqueado' : '✔ Pode comprar'}</button>`; };
     const cats = {}; this.d.produtos.forEach(p => (cats[p.categoria || 'Outros'] = cats[p.categoria || 'Outros'] || []).push(p));
-    return `<section class="p-cartao"><p class="p-suave">Bloqueie o que ${esc(c.nome.split(' ')[0])} não pode comprar ou comer. A escola recusa a venda e recebe um aviso aqui.</p></section>
-      <section class="p-cartao"><h3>🍽️ Ementa</h3>${dias.length ? dias.map(d => `<h4 class="p-dia">${esc(diaPt(d))}${d === h ? ' · hoje' : ''}</h4>${this.d.ementa.filter(e => e.data === d).map(e => `<div class="p-item ${pr.bloqueados.includes(e.id) ? 'p-bloq' : ''}"><div><small>${esc(e.refeicao)}</small><b>${esc(e.prato)}</b>${e.descricao ? `<small>${esc(e.descricao)}</small>` : ''}<small>${e.preco ? this.money(e.preco) : 'Incluído'}</small></div>${e.preco ? tog(e.id, e.prato) : ''}</div>`).join('')}`).join('') : '<p class="p-suave">A escola ainda não publicou a ementa.</p>'}</section>
-      <section class="p-cartao"><h3>🧃 Produtos à venda</h3>${Object.keys(cats).length ? Object.entries(cats).map(([k, l]) => `<h4 class="p-dia">${esc(k)}</h4>${l.map(p => `<div class="p-item ${pr.bloqueados.includes(p.id) ? 'p-bloq' : ''}"><div><b>${esc(p.nome)}</b><small>${this.money(p.precoVenda)}${p.disponivel ? '' : ' · esgotado'}</small></div>${tog(p.id, p.nome)}</div>`).join('')}`).join('') : '<p class="p-suave">Não há produtos à venda.</p>'}</section>`;
+    return `<section class="p-cartao"><p class="p-suave">Bloqueie o que ${esc(c.nome.split(' ')[0])} não pode comprar ou comer. A escola recusa a venda e recebe um aviso aqui.${alergiaTxt ? ` Por causa da alergia registada (<b>${esc(alergiaTxt)}</b>), o que a contém é recusado automaticamente.` : ''}</p></section>
+      <section class="p-cartao"><h3>🍽️ Ementa</h3>${dias.length ? dias.map(d => `<h4 class="p-dia">${esc(diaPt(d))}${d === h ? ' · hoje' : ''}</h4>${this.d.ementa.filter(e => e.data === d).map(e => `<div class="p-item ${pr.bloqueados.includes(e.id) ? 'p-bloq' : ''}"><div><small>${esc(e.refeicao)}</small><b>${esc(e.prato)}</b>${e.descricao ? `<small>${esc(e.descricao)}</small>` : ''}<small>${e.preco ? this.money(e.preco) : 'Incluído'}</small></div>${e.preco ? tog(e.id, e.prato, e) : (alg(e).length ? tog(e.id, e.prato, e) : '')}</div>`).join('')}`).join('') : '<p class="p-suave">A escola ainda não publicou a ementa.</p>'}</section>
+      <section class="p-cartao"><h3>🧃 Produtos à venda</h3>${Object.keys(cats).length ? Object.entries(cats).map(([k, l]) => `<h4 class="p-dia">${esc(k)}</h4>${l.map(p => `<div class="p-item ${pr.bloqueados.includes(p.id) ? 'p-bloq' : ''}"><div><b>${esc(p.nome)}</b><small>${this.money(p.precoVenda)}${p.disponivel ? '' : ' · esgotado'}</small></div>${tog(p.id, p.nome, p)}</div>`).join('')}`).join('') : '<p class="p-suave">Não há produtos à venda.</p>'}</section>`;
   },
   ecra_eventos(c) {
     const h = hoje(), evs = this.d.eventos.filter(e => !e.turmas || !e.turmas.length || e.turmas.includes(c.turma));
@@ -267,8 +302,56 @@ const P = {
   },
   ecra_alertas(c) {
     const l = this.d.notificacoes.filter(n => n.criancaId === c.id);
-    const ic = { entrada: '🟢', saida: '🔵', compra: '🛒', carregamento: '💳', saldo_baixo: '⚠️', saldo_esgotado: '🔴', saldo_insuficiente: '🔴', produto_bloqueado: '⛔', limite_diario: '⚠️', evento: '🎉', aviso: '📣', pagamento: '✅', propina: '💰' };
+    const ic = { alergia: '⚠️', entrada: '🟢', saida: '🔵', compra: '🛒', carregamento: '💳', saldo_baixo: '⚠️', saldo_esgotado: '🔴', saldo_insuficiente: '🔴', produto_bloqueado: '⛔', limite_diario: '⚠️', evento: '🎉', aviso: '📣', pagamento: '✅', propina: '💰' };
     return `<section class="p-cartao">${l.length ? l.map(n => `<div class="p-alerta ${n.lida ? '' : 'nova'}"><span>${ic[n.tipo] || '🔔'}</span><div><b>${esc(n.titulo)}</b><p>${esc(n.mensagem)}</p><small>${esc(dataPt(n.data))} ${esc(n.hora || '')}</small></div></div>`).join('') : '<p class="p-suave">Sem alertas.</p>'}</section>`;
+  },
+  ecra_ficha(c) {
+    const pedidos = (this.d.pedidos || []).filter(p => p.criancaId === c.id);
+    const pend = t => pedidos.find(p => p.tipo === t && p.estado === 'Pendente');
+    // enquanto a escola não aplica, mostra o que o pai enviou
+    const s = Object.assign({}, c.saude || {}, (pend('saude') || {}).dados || {}), g = Object.assign({}, c.seguro || {}, (pend('seguro') || {}).dados || {});
+    const ultimo = t => pedidos.find(p => p.tipo === t && p.estado !== 'Pendente');
+    const estado = t => {
+      const p = pend(t), u = ultimo(t);
+      if (p) return `<p class="p-pend">⏳ Alteração enviada em ${esc(dataPt(p.data))} ${esc(p.hora || '')}${t === 'autorizados' ? ' — a aguardar confirmação da secretaria' : ' — será aplicada em breve'}.</p>`;
+      if (u && u.estado === 'Recusado') return `<p class="p-aviso">A escola não aceitou a última alteração${u.motivo ? ': ' + esc(u.motivo) : ''}.</p>`;
+      return '';
+    };
+    const v = (k, o) => esc(o[k] || '');
+    const pa = pend('autorizados');
+    if (!this.autRows) {
+      const txt = pa ? (pa.dados && pa.dados.autorizados) || '' : c.autorizados || '';
+      this.autRows = String(txt).split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+        const m = l.match(/^(.*?)\s*(?:\((.*?)\))?\s*(?:[—-]\s*([^—]*?))?\s*(?:—\s*BI\s*(.*))?$/) || [];
+        return { nome: (m[1] || l).trim(), parentesco: (m[2] || '').trim(), telefone: (m[3] || '').trim(), bi: (m[4] || '').trim() };
+      });
+      if (!this.autRows.length) this.autRows.push({ nome: '', parentesco: '', telefone: '', bi: '' });
+    }
+    const SANGUE = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+    return `<button class="p-voltar" onclick="P.autRows=null;P.ir('inicio')">‹ Voltar</button>
+      <section class="p-cartao"><h3>📋 Ficha de ${esc(c.nome)}</h3><p class="p-suave">Mantenha estes dados atualizados. A escola usa-os em caso de urgência e à saída.</p></section>
+      <form class="p-cartao p-form" id="f-ficha-saude" data-tipo="saude"><h3>❤️ Saúde</h3>${estado('saude')}
+        <label>Tipo sanguíneo<select name="tipoSanguineo">${SANGUE.map(x => `<option ${x === (s.tipoSanguineo || '') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>Alergias<input name="alergias" value="${v('alergias', s)}" placeholder="Ex.: amendoim, lactose, penicilina"></label>
+        <label>Medicação regular<input name="medicacao" value="${v('medicacao', s)}"></label>
+        <label>Doenças ou condições<input name="doencas" value="${v('doencas', s)}" placeholder="Ex.: asma"></label>
+        <label>Hospital / médico de referência<input name="hospital" value="${v('hospital', s)}"></label>
+        <label>Contacto de emergência<input name="contactoEmergencia" type="tel" value="${v('contactoEmergencia', s)}"></label>
+        <label class="p-check"><input type="checkbox" name="vacinas" ${s.vacinas ? 'checked' : ''}> Vacinas em dia</label>
+        <button class="p-btn prim" type="submit">Enviar dados de saúde</button></form>
+      <form class="p-cartao p-form" id="f-ficha-aut" data-tipo="autorizados"><h3>🧑‍🤝‍🧑 Autorizados a recolher</h3>${estado('autorizados')}
+        <p class="p-suave">Pessoas que podem ir buscar ${esc(c.nome.split(' ')[0])}, além dos encarregados. Por segurança, a secretaria confirma antes de passar a valer.</p>
+        ${this.autRows.map((r, i) => `<div class="p-aut"><input data-k="nome" value="${esc(r.nome)}" placeholder="Nome completo"><div class="p-aut-l"><input data-k="parentesco" value="${esc(r.parentesco)}" placeholder="Parentesco"><input data-k="telefone" type="tel" value="${esc(r.telefone)}" placeholder="Telefone"></div><input data-k="bi" value="${esc(r.bi)}" placeholder="Nº do BI (opcional)"><button type="button" class="p-rem" onclick="P.remAutorizado(${i})">Remover</button></div>`).join('')}
+        <button type="button" class="p-btn" onclick="P.addAutorizado()">+ Adicionar pessoa</button>
+        <button class="p-btn prim" type="submit">Enviar para confirmação</button></form>
+      <form class="p-cartao p-form" id="f-ficha-seguro" data-tipo="seguro"><h3>🛡️ Seguro</h3>${estado('seguro')}
+        <label class="p-check"><input type="checkbox" name="tem" ${g.tem ? 'checked' : ''}> ${esc(c.nome.split(' ')[0])} tem seguro</label>
+        <label>Seguradora<input name="seguradora" value="${v('seguradora', g)}"></label>
+        <label>Nº da apólice<input name="apolice" value="${v('apolice', g)}"></label>
+        <label>Cobertura<input name="cobertura" value="${v('cobertura', g)}" placeholder="Ex.: acidentes pessoais, assistência médica"></label>
+        <label>Válido até<input name="validade" type="date" value="${v('validade', g)}"></label>
+        <label>Contacto da seguradora<input name="contacto" type="tel" value="${v('contacto', g)}"></label>
+        <button class="p-btn prim" type="submit">Enviar dados do seguro</button></form>`;
   },
   ecra_conta() {
     const perm = 'Notification' in window ? Notification.permission : 'indisponivel';
@@ -285,5 +368,6 @@ const P = {
 document.addEventListener('submit', e => {
   if (e.target.id === 'f-limite') { e.preventDefault(); P.guardarLimite(e.target); }
   if (e.target.id === 'f-pin') { e.preventDefault(); P.mudarPin(e.target); }
+  if (e.target.id && e.target.id.startsWith('f-ficha')) { e.preventDefault(); P.enviarFicha(e.target); }
 });
 document.addEventListener('DOMContentLoaded', () => P.iniciar());

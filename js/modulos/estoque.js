@@ -4,14 +4,15 @@
    ========================================================= */
 
 const Est = {
-  CATS: ['Alimentação', 'Lanches e bebidas', 'Higiene', 'Limpeza', 'Material didático', 'Escritório', 'Saúde / Primeiros socorros', 'Outros'],
+  CATS: ['Alimentação', 'Refeições', 'Bebidas', 'Sobremesas', 'Lanches e bebidas', 'Snacks', 'Fruta', 'Higiene', 'Limpeza', 'Material didático', 'Escritório', 'Saúde / Primeiros socorros', 'Outros'],
   UNIDADES: ['unidade', 'kg', 'g', 'litro', 'pacote', 'caixa', 'lata', 'garrafa', 'rolo', 'saco'],
   filtro: { q: '', cat: '', alerta: false },
   filtroMov: { produto: '', tipo: '', mes: '' },
 
   alertasProduto(p) {
     const a = [], q = Number(p.quantidade) || 0;
-    if (q <= 0) a.push(['Esgotado', 'vermelho']);
+    if (p.controlaStock === false) { /* produto de cantina sem controlo de stock */ }
+    else if (q <= 0) a.push(['Esgotado', 'vermelho']);
     else if (q <= Number(p.minimo || 0)) a.push(['Stock baixo', 'amarelo']);
     if (p.validade) {
       const d = Util.diffDias(Util.hoje(), p.validade);

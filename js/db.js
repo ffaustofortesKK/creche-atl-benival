@@ -36,7 +36,7 @@ const DB = {
   KEY: 'creche_gestao_v1',
   COLECOES: ['users', 'criancas', 'presencas', 'rotas', 'reclamacoes', 'cobrancas', 'faturas',
     'despesas', 'produtos', 'movimentos', 'funcionarios', 'ausencias', 'salarios', 'viaturas', 'manutencoes', 'presencasFunc', 'saidasCaixa', 'reforcosCaixa',
-    'movimentosCarteira', 'preferenciasPais', 'acessosPais', 'pinsPais', 'eventos', 'respostasEventos', 'notificacoes', 'ementa'],
+    'movimentosCarteira', 'preferenciasPais', 'acessosPais', 'pinsPais', 'eventos', 'respostasEventos', 'notificacoes', 'ementa', 'pedidosPerfil'],
   data: null,
 
   configPadrao() {
@@ -75,8 +75,8 @@ const DB = {
   // interno = true: gravação feita pela própria sincronização (não volta a enviar)
   save(interno) {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); }
-    catch (e) { console.error(e); if (window.UI) UI.toast('Não foi possível guardar os dados neste navegador.', 'erro'); }
-    if (!interno && window.Nuvem) Nuvem.agendar();
+    catch (e) { console.error(e); if (typeof UI !== 'undefined') UI.toast('Não foi possível guardar os dados neste navegador.', 'erro'); }
+    if (!interno && typeof Nuvem !== 'undefined') Nuvem.agendar();
   },
   list(col) { return this.data[col] || []; },
   get(col, id) { return this.list(col).find(x => x.id === id); },

@@ -110,7 +110,8 @@ const Nuvem = {
     this.aCorrer = true; this.estado = 'a-sincronizar'; this.mostrarEstado();
     try {
       await this.enviar();
-      const mudou = await this.receber();
+      let mudou = await this.receber();
+      if (typeof PaisEscola !== 'undefined' && PaisEscola.processarPedidos()) { DB.save(); mudou = true; }
       this.estado = 'ok'; this.erro = ''; this.ultimaSync = Util.agora();
       if (mudou) App.atualizarSeLivre();
     } catch (e) {
@@ -118,7 +119,7 @@ const Nuvem = {
     } finally { this.aCorrer = false; this.mostrarEstado(); }
   },
   async enviar() {
-    if (window.PaisEscola && PaisEscola.sincronizarAcessos()) DB.save(true);
+    if (typeof PaisEscola !== 'undefined' && PaisEscola.sincronizarAcessos()) DB.save(true);
     const locais = this.registosLocais(), envio = [], novos = {};
     Object.entries(locais).forEach(([k, v]) => {
       const h = this.hash(JSON.stringify(v)); novos[k] = h;

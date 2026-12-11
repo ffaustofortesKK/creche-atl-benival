@@ -152,7 +152,7 @@ const Adm = {
         <div class="ficha-bloco"><h4>Propinas por pagar</h4>${cobs.length ? `<ul class="lista-simples">${cobs.map(x => `<li>${UI.esc(x.descricao)} — ${UI.money(x.valor)} ${Tes.badgeEstado(x)}</li>`).join('')}</ul>` : '<p class="suave">Tudo pago.</p>'}</div>
         <div class="ficha-bloco"><h4>Últimos pagamentos</h4>${fats.length ? `<ul class="lista-simples">${fats.map(f => `<li>${UI.data(f.data)} · ${UI.esc(f.numero)} · ${UI.money(f.total)}${f.anulada ? ' ' + UI.badge('Anulada') : ''}</li>`).join('')}</ul>` : '<p class="suave">Sem pagamentos.</p>'}</div>
         <div class="ficha-bloco"><h4>Últimas presenças</h4>${pres.length ? `<ul class="lista-simples">${pres.map(p => `<li>${UI.data(p.data)} · entrada ${UI.esc(p.entrada || '—')} · saída ${UI.esc(p.saida || '—')}</li>`).join('')}</ul>` : '<p class="suave">Sem registos.</p>'}</div>
-      </div>${c.obs ? `<p class="nota"><strong>Observações:</strong> ${UI.esc(c.obs)}</p>` : ''}`;
+      </div>${c.atualizadoPelosPais ? `<p class="nota">📋 Última atualização feita pelos pais: ${UI.esc({ saude: 'saúde', seguro: 'seguro', autorizados: 'autorizados a recolher' }[c.atualizadoPelosPais.tipo] || '')}, por ${UI.esc(c.atualizadoPelosPais.por)} em ${UI.esc(c.atualizadoPelosPais.em)}.</p>` : ''}${c.obs ? `<p class="nota"><strong>Observações:</strong> ${UI.esc(c.obs)}</p>` : ''}`;
     const rod = `${UI.btnWa(this.contacto(c), '', 'WhatsApp do encarregado')}
       ${App.pode('tesouraria') && cobs.length ? `<button type="button" class="btn" onclick="Tes.receber('${id}')">Receber pagamento</button>` : ''}
       <button type="button" class="btn perigo" onclick="Adm.eliminarCrianca('${id}')">Eliminar</button>

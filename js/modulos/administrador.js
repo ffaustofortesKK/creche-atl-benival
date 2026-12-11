@@ -16,6 +16,8 @@ const Admin = {
       const rec = DB.list('reclamacoes').filter(r => r.estado !== 'Resolvida').length;
       kpis += UI.cartao('Crianças ativas', cs.length, `${cs.filter(c => c.transporte?.usa).length} usam transporte`) + UI.cartao('Na creche agora', pres, `de ${cs.length}`, 'verde');
       if (rec) alertas.push(['✉️', `${rec} reclamação(ões) por resolver`, 'reclamacoes', 'amarelo']);
+      const ped = PaisEscola.pendentesAutorizados().length;
+      if (ped) alertas.push(['📋', `${ped} pedido(s) dos pais para alterar autorizados a recolher`, 'pedidosPais', 'vermelho']);
       Via.alertas().forEach(v => Via.alertasViatura(v).forEach(([t, c]) => alertas.push(['🚌', `${v.marca} ${v.modelo} (${v.matricula}): ${t.toLowerCase()}`, 'viaturas', c])));
       Adm.alertasSeguro().forEach(c => { const s = Adm.estadoSeguro(c); alertas.push(['🛡️', `${c.nome}: ${s[0].toLowerCase()}`, 'criancas', s[1]]); });
     }

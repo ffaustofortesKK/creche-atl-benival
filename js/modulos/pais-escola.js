@@ -7,7 +7,7 @@
    ========================================================= */
 
 const Notif = {
-  TIPOS: { entrada: ['Entrada', 'verde'], saida: ['Saída', 'azul'], compra: ['Compra', 'cinza'], carregamento: ['Carregamento', 'verde'], saldo_baixo: ['Saldo baixo', 'amarelo'], saldo_esgotado: ['Saldo esgotado', 'vermelho'], saldo_insuficiente: ['Saldo insuficiente', 'vermelho'], produto_bloqueado: ['Produto bloqueado', 'vermelho'], limite_diario: ['Limite diário', 'amarelo'], evento: ['Evento', 'azul'], aviso: ['Aviso', 'azul'], pagamento: ['Pagamento', 'verde'], propina: ['Propina', 'amarelo'] },
+  TIPOS: { entrada: ['Entrada', 'verde'], saida: ['Saída', 'azul'], compra: ['Compra', 'cinza'], carregamento: ['Carregamento', 'verde'], saldo_baixo: ['Saldo baixo', 'amarelo'], saldo_esgotado: ['Saldo esgotado', 'vermelho'], saldo_insuficiente: ['Saldo insuficiente', 'vermelho'], produto_bloqueado: ['Produto bloqueado', 'vermelho'], alergia: ['Alergia', 'vermelho'], limite_diario: ['Limite diário', 'amarelo'], evento: ['Evento', 'azul'], aviso: ['Aviso', 'azul'], pagamento: ['Pagamento', 'verde'], propina: ['Propina', 'amarelo'] },
   criar(criancaId, tipo, titulo, mensagem, extra = {}) {
     const n = { id: Util.uid(), criancaId, data: Util.hoje(), hora: Util.agora(), tipo, titulo, mensagem, lida: false, ...extra };
     DB.data.notificacoes.push(n); DB.save(); return n;
@@ -109,6 +109,80 @@ const PaisEscola = {
   },
   cartaGeral() { UI.modal('Instruções para os pais', this.htmlCarta(null, null), { largo: true, rodape: `<button type="button" class="btn prim" onclick="window.print()">Imprimir</button>` }); },
   alternar(id) { const a = DB.get('acessosPais', id); a.ativo = a.ativo === false; DB.save(); UI.toast(a.ativo ? 'Acesso ativado.' : 'Acesso bloqueado.'); App.render(); },
+
+  /* ================= FICHAS ATUALIZADAS PELOS PAIS ================= */
+  CAMPOS: {
+    saude: ['tipoSanguineo', 'alergias', 'medicacao', 'doencas', 'hospital', 'contactoEmergencia', 'vacinas'],
+    seguro: ['tem', 'seguradora', 'apolice', 'cobertura', 'validade', 'contacto']
+  },
+  // só os campos permitidos, como texto curto (ou sim/não)
+  limparDados(tipo, d) {
+    d = d || {};
+    if (tipo === 'autorizados') return String(d.autorizados || '').slice(0, 2000);
+    const o = {};
+    this.CAMPOS[tipo].forEach(k => { o[k] = (k === 'vacinas' || k === 'tem') ? !!d[k] : String(d[k] ?? '').trim().slice(0, 300); });
+    if (tipo === 'seguro' && o.validade && !/^\d{4}-\d{2}-\d{2}$/.test(o.validade)) o.validade = '';
+    return o;
+  },
+  aplicarPedido(p) {
+    const c = DB.get('criancas', p.criancaId); if (!c) return false;
+    const v = this.limparDados(p.tipo, p.dados);
+    if (p.tipo === 'autorizados') c.autorizados = v;
+    else c[p.tipo] = Object.assign({}, c[p.tipo] || {}, v);
+    c.atualizadoPelosPais = { tipo: p.tipo, por: p.por, em: p.data + ' ' + (p.hora || '') };
+    return true;
+  },
+  // Saúde e seguro: aplicados logo. Autorizados a recolher: esperam pela secretaria.
+  processarPedidos() {
+    let mudou = false;
+    DB.list('pedidosPerfil').filter(p => p.estado === 'Pendente' && p.tipo !== 'autorizados').forEach(p => {
+      if (this.aplicarPedido(p)) {
+        Object.assign(p, { estado: 'Aplicado', aplicadoEm: Util.hoje() });
+        Notif.criar(p.criancaId, 'aviso', 'Ficha atualizada', `Os dados de ${p.tipo === 'saude' ? 'saúde' : 'seguro'} que enviou foram guardados na ficha de ${Adm.nome(p.criancaId)}.`);
+      } else Object.assign(p, { estado: 'Recusado', motivo: 'Criança não encontrada' });
+      mudou = true;
+    });
+    return mudou;
+  },
+  pendentesAutorizados() { return DB.list('pedidosPerfil').filter(p => p.estado === 'Pendente' && p.tipo === 'autorizados'); },
+  renderPedidos(el) {
+    if (this.processarPedidos()) DB.save();
+    const pend = this.pendentesAutorizados(), hist = DB.list('pedidosPerfil').filter(p => p.estado !== 'Pendente').sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora)).slice(0, 60);
+    const nomeTipo = { saude: 'Saúde', seguro: 'Seguro', autorizados: 'Autorizados a recolher' };
+    const linhas = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+    el.innerHTML = UI.cabecalho('Fichas enviadas pelos pais', 'Saúde e seguro entram logo na ficha. Os autorizados a recolher precisam da sua confirmação.') +
+      (pend.length ? pend.map(p => {
+        const c = DB.get('criancas', p.criancaId) || {}, antes = linhas(c.autorizados), depois = linhas((p.dados || {}).autorizados);
+        return `<div class="cartao pedido"><h3>${UI.esc(c.nome || '—')} ${UI.badge('Autorizados a recolher', 'amarelo')}</h3>
+          <p class="suave">Pedido de <strong>${UI.esc(p.por)}</strong> (${UI.esc(p.telefone || '')}) em ${UI.data(p.data)} ${UI.esc(p.hora || '')}</p>
+          <div class="pedido-dif"><div><h4>Atual</h4>${antes.length ? `<ul class="lista-simples">${antes.map(x => `<li>${UI.esc(x)}</li>`).join('')}</ul>` : '<p class="suave">Ninguém</p>'}</div>
+            <div><h4>Pedido</h4>${depois.length ? `<ul class="lista-simples">${depois.map(x => `<li class="${antes.includes(x) ? '' : 'novo'}">${UI.esc(x)}${antes.includes(x) ? '' : ' ' + UI.badge('novo', 'verde')}</li>`).join('')}</ul>` : '<p class="suave">Ninguém (remover todos)</p>'}</div></div>
+          <p class="nota">Antes de aprovar, confirme com o encarregado (por exemplo, por telefone) e peça o BI das pessoas novas quando vierem buscar a criança pela primeira vez.</p>
+          <div class="acoes">${UI.btnWa(p.telefone, `Olá ${p.por}, recebemos o seu pedido para alterar as pessoas autorizadas a recolher ${c.nome}. Pode confirmar?`, 'Confirmar por WhatsApp')}
+            <button class="btn perigo" onclick="PaisEscola.recusarPedido('${p.id}')">Recusar</button><button class="btn prim" onclick="PaisEscola.aprovarPedido('${p.id}')">Aprovar</button></div></div>`;
+      }).join('') : `<div class="painel-ok">✔ Não há pedidos à espera de confirmação.</div>`) +
+      `<h3 class="sub">Histórico</h3>` +
+      UI.tabela(['Data', 'Criança', 'Ficha', 'Enviado por', 'Estado'], hist.map(p => [`${UI.data(p.data)} <small>${UI.esc(p.hora || '')}</small>`, UI.esc(Adm.nome(p.criancaId)), UI.esc(nomeTipo[p.tipo] || p.tipo), UI.esc(p.por || ''),
+        p.estado === 'Recusado' ? UI.badge('Recusado', 'vermelho') + (p.motivo ? `<br><small>${UI.esc(p.motivo)}</small>` : '') : UI.badge(p.estado, 'verde')]), 'Ainda não há fichas enviadas pelos pais.');
+  },
+  aprovarPedido(id) {
+    const p = DB.get('pedidosPerfil', id);
+    UI.confirmar('Aprovar? As pessoas da lista passam a poder recolher a criança.', () => {
+      this.aplicarPedido(p); Object.assign(p, { estado: 'Aprovado', aplicadoEm: Util.hoje(), aprovadoPor: App.user.nome }); DB.save();
+      Notif.criar(p.criancaId, 'aviso', 'Autorizados a recolher atualizados', `A escola confirmou as pessoas autorizadas a recolher ${Adm.nome(p.criancaId)}.`);
+      UI.toast('Pedido aprovado.'); App.render();
+    }, 'Aprovar');
+  },
+  recusarPedido(id) {
+    const p = DB.get('pedidosPerfil', id);
+    UI.modal('Recusar pedido', `<div class="grade">${UI.campo('Motivo (o encarregado vê na app)', 'motivo', '', { largo: true, req: true, ph: 'Ex.: não conseguimos confirmar consigo por telefone' })}</div>`, {
+      botao: 'Recusar', onSubmit: d => {
+        Object.assign(p, { estado: 'Recusado', motivo: d.motivo, recusadoPor: App.user.nome }); DB.save();
+        Notif.criar(p.criancaId, 'aviso', 'Pedido não aceite', `A escola não aceitou a alteração dos autorizados a recolher: ${d.motivo}`);
+        UI.toast('Pedido recusado.'); App.render();
+      }
+    });
+  },
 
   /* ================= EVENTOS ================= */
   TIPOS_EV: ['Passeio', 'Festa', 'Reunião de pais', 'Atividade', 'Feriado / encerramento', 'Outro'],
@@ -214,7 +288,10 @@ const PaisEscola = {
     const h = Util.hoje(), cfg = DB.data.config;
     cs.forEach(c => { if (!c.cartao) Cartao.emitir(c); });
     const p = (nome, preco, qtd, cat = 'Lanches e bebidas') => { const x = { id: Util.uid(), nome, categoria: cat, unidade: 'unidade', quantidade: qtd, minimo: 5, preco: Math.round(preco * 0.6), venda: true, precoVenda: preco, local: 'Cantina' }; DB.data.produtos.push(x); return x; };
-    const sumo = p('Sumo natural', 300, 40), bol = p('Bolachas', 200, 60), iog = p('Iogurte', 250, 24), choc = p('Chocolate', 350, 30), agua = p('Água 0,5 L', 100, 80);
+    const sumo = p('Sumo natural', 300, 40, 'Bebidas'), bol = p('Bolachas', 200, 60, 'Snacks'), iog = p('Iogurte', 250, 24, 'Sobremesas'), choc = p('Chocolate', 350, 30, 'Snacks'), agua = p('Água 0,5 L', 100, 80, 'Bebidas');
+    const sopa = p('Sopa de legumes', 500, 0, 'Refeições'); Object.assign(sopa, { controlaStock: false, descricao: 'Abóbora, cenoura, batata' });
+    const gel = p('Gelatina de morango', 200, 0, 'Sobremesas'); Object.assign(gel, { controlaStock: false });
+    const bamend = p('Bolachas de amendoim', 250, 30, 'Snacks'); bamend.alergenios = ['Amendoim'];
     p('Caderno', 500, 20, 'Material didático');
     const mov = (c, dias, tipo, valor, desc, extra = {}) => DB.data.movimentosCarteira.push({ id: Util.uid(), criancaId: c.id, data: Util.addDias(h, dias), hora: '10:1' + Math.abs(dias % 10), tipo, valor, descricao: desc, operador: 'Tesouraria', ...extra });
     mov(ana, -6, 'Carregamento', 5000, 'Carregamento de saldo', { metodo: 'Numerário', numero: 'CR ' + h.slice(0, 4) + '/0001' });
@@ -242,4 +319,5 @@ const PaisEscola = {
 
 Pages.eventos = { titulo: 'Eventos', icone: '🎉', area: 'administracao', render: el => PaisEscola.renderEventos(el) };
 Pages.alertasPais = { titulo: 'Avisos aos pais', icone: '📣', area: 'administracao', render: el => PaisEscola.renderAlertas(el) };
+Pages.pedidosPais = { titulo: 'Fichas dos pais', icone: '📋', area: 'administracao', render: el => PaisEscola.renderPedidos(el) };
 Pages.acessosPais = { titulo: 'App dos encarregados', icone: '📱', area: 'administracao', render: el => PaisEscola.renderAcessos(el) };

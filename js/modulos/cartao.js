@@ -166,9 +166,11 @@ const Cartao = {
     const h = Util.hoje();
     return DB.list('ementa').filter(e => e.data === h && e.disponivel !== false && Number(e.preco) > 0)
       .sort((a, b) => (a.ordem || 0) - (b.ordem || 0))
-      .map(e => ({ id: e.id, nome: `${e.refeicao}: ${e.prato}`, precoVenda: Number(e.preco), quantidade: 9999, unidade: '', ementa: true, categoria: 'Ementa de hoje' }));
+      .map(e => ({ id: e.id, nome: `${e.refeicao}: ${e.prato}`, prato: e.prato, descricao: e.descricao, alergenios: e.alergenios || [], precoVenda: Number(e.preco), quantidade: 9999, controlaStock: false, unidade: '', ementa: true, categoria: 'Ementa de hoje' }));
   },
   produtosVenda() { return [...this.ementaHoje(), ...DB.list('produtos').filter(p => p.venda && Number(p.precoVenda) > 0).sort((a, b) => (a.categoria + a.nome).localeCompare(b.categoria + b.nome))]; },
+  semStock(p) { return p.controlaStock !== false && !p.ementa && Number(p.quantidade) <= 0; },
+  limiteStock(p) { return p.controlaStock === false || p.ementa ? Infinity : Number(p.quantidade); },
   item(id) { return this.produtosVenda().find(p => p.id === id) || DB.get('produtos', id); },
   renderVenda(el) {
     const c = this.vendaCrianca && DB.get('criancas', this.vendaCrianca);
@@ -186,9 +188,9 @@ const Cartao = {
             <div class="venda-saldo"><small>Saldo</small><strong class="${saldo <= 0 ? 'txt-vermelho' : ''}">${UI.money(saldo)}</strong>${lim ? `<small>Limite diário ${UI.money(lim)} · gasto hoje ${UI.money(gasto)}</small>` : ''}</div>
             <button class="btn peq" onclick="Cartao.vendaCrianca=null;Cartao.carrinho={};App.render()">Trocar aluno</button></div>
           <div class="produtos-venda">${prods.map(p => {
-            const bloq = pr.bloqueados.includes(p.id), sem = Number(p.quantidade) <= 0;
-            return `<button type="button" class="pv ${bloq ? 'bloqueado' : ''}" ${sem ? 'disabled' : ''} onclick="Cartao.adicionar('${p.id}')">
-              <strong>${UI.esc(p.nome)}</strong><span>${UI.money(p.precoVenda)}</span><small>${bloq ? '⛔ Bloqueado pelos pais' : sem ? 'Esgotado' : p.ementa ? '🍽 Ementa de hoje' : `${UI.esc(p.quantidade)} ${UI.esc(p.unidade)}`}</small></button>`;
+            const bloq = pr.bloqueados.includes(p.id), sem = this.semStock(p), alg = Alergias.conflito(c.saude?.alergias, p);
+            return `<button type="button" class="pv ${bloq ? 'bloqueado' : ''} ${alg.length ? 'alergia' : ''}" ${sem ? 'disabled' : ''} onclick="Cartao.adicionar('${p.id}')">
+              <strong>${UI.esc(p.nome)}</strong><span>${UI.money(p.precoVenda)}</span><small>${alg.length ? '⚠ Alergia: ' + UI.esc(alg.join(', ')) : bloq ? '⛔ Bloqueado pelos pais' : sem ? 'Esgotado' : p.ementa ? '🍽 Ementa de hoje' : p.controlaStock === false ? UI.esc(p.categoria || '') : `${UI.esc(p.quantidade)} ${UI.esc(p.unidade || '')}`}</small></button>`;
           }).join('') || '<div class="vazio">Não há nada à venda. Crie a ementa de hoje (Cantina → Ementa) ou, em Estoque → Produtos, marque produtos como "Vende-se aos alunos".</div>'}</div></div>
         <div class="carrinho"><h3>Compra</h3>${itens.length ? itens.map(x => `<div class="cr-linha"><span>${UI.esc(x.p.nome)}</span>
             <div class="cr-qtd"><button type="button" class="btn peq" onclick="Cartao.mudarQtd('${x.p.id}',-1)">−</button><b>${x.q}</b><button type="button" class="btn peq" onclick="Cartao.mudarQtd('${x.p.id}',1)">+</button></div>
@@ -205,8 +207,15 @@ const Cartao = {
     this.ligarLeitor(c2 => this.escolherVenda(c2));
   },
   escolherVenda(c) { if (!c) return; this.vendaCrianca = c.id; this.carrinho = {}; this.som(true); App.render(); },
+  recusarAlergia(c, p, alg) {
+    this.som(false);
+    Notif.criar(c.id, 'alergia', 'Compra recusada por alergia', `${c.nome} pediu "${p.nome}", que contém ${alg.join(', ').toLowerCase()}. Como na ficha consta alergia, a venda foi recusada.`);
+    UI.modal('Venda recusada: alergia', `<div class="painel-alerta"><h3>⚠ ${UI.esc(p.nome)}</h3><p><strong>${UI.esc(c.nome)}</strong> tem alergia registada: <strong>${UI.esc(c.saude.alergias)}</strong>.</p><p>Este ${p.ementa ? 'prato' : 'produto'} contém: <strong>${UI.esc(alg.join(', '))}</strong>. Não pode ser vendido.</p><p class="suave">Os pais foram avisados na app.</p></div>`, {});
+  },
   adicionar(pid) {
     const c = DB.get('criancas', this.vendaCrianca), p = this.item(pid);
+    const alg = Alergias.conflito(c.saude?.alergias, p);
+    if (alg.length) { this.recusarAlergia(c, p, alg); return; }
     if (Carteira.prefs(c.id).bloqueados.includes(pid)) {
       this.som(false);
       Notif.criar(c.id, 'produto_bloqueado', 'Tentativa de compra bloqueada', `${c.nome} tentou comprar "${p.nome}", que bloqueou na app. A compra não foi feita.`);
@@ -214,16 +223,18 @@ const Cartao = {
       return;
     }
     const q = (this.carrinho[pid] || 0) + 1;
-    if (q > Number(p.quantidade)) { UI.toast(`Só há ${p.quantidade} em estoque.`, 'erro'); return; }
+    if (q > this.limiteStock(p)) { UI.toast(`Só há ${p.quantidade} em estoque.`, 'erro'); return; }
     this.carrinho[pid] = q; App.render();
   },
-  mudarQtd(pid, d) { const q = (this.carrinho[pid] || 0) + d; if (q <= 0) delete this.carrinho[pid]; else if (q <= Number(this.item(pid).quantidade)) this.carrinho[pid] = q; App.render(); },
+  mudarQtd(pid, d) { const q = (this.carrinho[pid] || 0) + d; if (q <= 0) delete this.carrinho[pid]; else if (q <= this.limiteStock(this.item(pid))) this.carrinho[pid] = q; App.render(); },
   confirmarVenda() {
     const c = DB.get('criancas', this.vendaCrianca), cfg = DB.data.config;
     const itens = Object.entries(this.carrinho).map(([id, q]) => ({ p: this.item(id), q })).filter(x => x.p);
     const total = itens.reduce((s, x) => s + x.q * Number(x.p.precoVenda), 0), saldo = Carteira.saldo(c.id), pr = Carteira.prefs(c.id);
     const bloq = itens.filter(x => pr.bloqueados.includes(x.p.id));
     if (bloq.length) { UI.toast('Há produtos bloqueados na compra.', 'erro'); return; }
+    const comAlergia = itens.find(x => Alergias.conflito(c.saude?.alergias, x.p).length);
+    if (comAlergia) { delete this.carrinho[comAlergia.p.id]; this.recusarAlergia(c, comAlergia.p, Alergias.conflito(c.saude?.alergias, comAlergia.p)); return; }
     if (total > saldo) {
       this.som(false);
       Notif.criar(c.id, 'saldo_insuficiente', 'Saldo insuficiente', `${c.nome} tentou fazer uma compra de ${UI.num(total)} ${cfg.moeda}, mas o saldo é ${UI.num(saldo)} ${cfg.moeda}. Carregue o saldo na tesouraria.`);
@@ -239,7 +250,7 @@ const Cartao = {
     }
     const hora = Util.agora();
     DB.insert('movimentosCarteira', { criancaId: c.id, data: Util.hoje(), hora, tipo: 'Compra', valor: -total, descricao: itens.map(x => `${x.q}× ${x.p.nome}`).join(', '), itens: itens.map(x => ({ produtoId: x.p.id, nome: x.p.nome, qtd: x.q, preco: Number(x.p.precoVenda) })), operador: App.user.nome });
-    itens.filter(x => !x.p.ementa).forEach(x => {
+    itens.filter(x => !x.p.ementa && x.p.controlaStock !== false).forEach(x => {
       x.p.quantidade = Math.round((Number(x.p.quantidade) - x.q) * 1000) / 1000;
       DB.data.movimentos.push({ id: Util.uid(), produtoId: x.p.id, produtoNome: x.p.nome, tipo: 'Saída', quantidade: x.q, data: Util.hoje(), motivo: 'Venda ao aluno', responsavel: App.user.nome, obs: c.nome });
     });

@@ -145,7 +145,9 @@ begin
                from public.registos where colecao = 'config' and id = 'config'),
     'criancas', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', dados ->> 'nome', 'turma', dados ->> 'turma',
                  'dataNasc', dados ->> 'dataNasc', 'cartao', dados -> 'cartao' ->> 'codigo', 'alergias', dados -> 'saude' ->> 'alergias',
-                 'transporte', coalesce((dados -> 'transporte' ->> 'usa')::boolean, false)) order by dados ->> 'nome')
+                 'transporte', coalesce((dados -> 'transporte' ->> 'usa')::boolean, false),
+                 'saude', coalesce(dados -> 'saude', '{}'::jsonb), 'seguro', coalesce(dados -> 'seguro', '{}'::jsonb),
+                 'autorizados', coalesce(dados ->> 'autorizados', '')) order by dados ->> 'nome')
                from public.registos where colecao = 'criancas' and not apagado and v_ids ? id), '[]'::jsonb),
     'cobrancas', coalesce((select jsonb_agg(dados order by dados ->> 'vencimento' desc) from public.registos
                where colecao = 'cobrancas' and not apagado and v_ids ? (dados ->> 'criancaId')
@@ -162,14 +164,18 @@ begin
                where colecao = 'preferenciasPais' and not apagado and v_ids ? id), '{}'::jsonb),
     'eventos', coalesce((select jsonb_agg(dados order by dados ->> 'data') from public.registos
                where colecao = 'eventos' and not apagado and dados ->> 'data' >= to_char(current_date - 60, 'YYYY-MM-DD')), '[]'::jsonb),
+    'pedidos', coalesce((select jsonb_agg(d order by d ->> 'data' desc, d ->> 'hora' desc) from (select dados d from public.registos
+               where colecao = 'pedidosPerfil' and not apagado and v_ids ? (dados ->> 'criancaId') order by dados ->> 'data' desc limit 30) s), '[]'::jsonb),
     'respostas', coalesce((select jsonb_agg(dados) from public.registos
                where colecao = 'respostasEventos' and not apagado and v_ids ? (dados ->> 'criancaId')), '[]'::jsonb),
     'ementa', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'data', dados ->> 'data', 'refeicao', dados ->> 'refeicao', 'prato', dados ->> 'prato',
-                 'descricao', dados ->> 'descricao', 'preco', (dados ->> 'preco')::numeric, 'disponivel', coalesce((dados ->> 'disponivel')::boolean, true)) order by dados ->> 'data', dados ->> 'ordem')
+                 'descricao', dados ->> 'descricao', 'preco', (dados ->> 'preco')::numeric, 'disponivel', coalesce((dados ->> 'disponivel')::boolean, true),
+                 'alergenios', coalesce(dados -> 'alergenios', '[]'::jsonb)) order by dados ->> 'data', dados ->> 'ordem')
                from public.registos where colecao = 'ementa' and not apagado
                  and dados ->> 'data' between to_char(current_date - 1, 'YYYY-MM-DD') and to_char(current_date + 14, 'YYYY-MM-DD')), '[]'::jsonb),
     'produtos', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', dados ->> 'nome', 'categoria', dados ->> 'categoria',
-                 'precoVenda', (dados ->> 'precoVenda')::numeric, 'disponivel', coalesce((dados ->> 'quantidade')::numeric, 0) > 0) order by dados ->> 'categoria', dados ->> 'nome')
+                 'precoVenda', (dados ->> 'precoVenda')::numeric, 'descricao', dados ->> 'descricao', 'alergenios', coalesce(dados -> 'alergenios', '[]'::jsonb),
+                 'disponivel', coalesce((dados ->> 'controlaStock')::boolean, true) = false or coalesce((dados ->> 'quantidade')::numeric, 0) > 0) order by dados ->> 'categoria', dados ->> 'nome')
                from public.registos where colecao = 'produtos' and not apagado and coalesce((dados ->> 'venda')::boolean, false)
                  and coalesce((dados ->> 'precoVenda')::numeric, 0) > 0), '[]'::jsonb)
   );
@@ -252,6 +258,23 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Os pais atualizam a ficha do filho (saúde, seguro, autorizados a recolher).
+-- Fica um pedido: saúde e seguro são aplicados sozinhos pelo sistema da escola;
+-- os autorizados a recolher só depois de a secretaria confirmar.
+create or replace function public.pais_atualizar_perfil(p_token uuid, p_crianca text, p_tipo text, p_dados jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_tel text := public._pais_sessao(p_token); d jsonb; v_agora timestamp := now() at time zone 'Africa/Luanda';
+begin
+  perform public._pais_verificar_filho(v_tel, p_crianca);
+  if p_tipo not in ('saude', 'seguro', 'autorizados') then raise exception 'TIPO_INVALIDO'; end if;
+  if p_dados is null or length(p_dados::text) > 6000 then raise exception 'DADOS_INVALIDOS'; end if;
+  d := jsonb_build_object('id', gen_random_uuid()::text, 'criancaId', p_crianca, 'tipo', p_tipo, 'dados', p_dados,
+         'por', public._pais_acesso(v_tel) ->> 'nome', 'telefone', v_tel,
+         'data', to_char(v_agora, 'YYYY-MM-DD'), 'hora', to_char(v_agora, 'HH24:MI'), 'estado', 'Pendente');
+  insert into public.registos (colecao, id, dados, apagado) values ('pedidosPerfil', d ->> 'id', d, false);
+  return d;
+end $$;
+
 -- ---------------------------------------------------------------------
 -- 5) Permissões: os pais (anon) só podem chamar as funções pais_*
 -- ---------------------------------------------------------------------
@@ -261,5 +284,5 @@ grant execute on function public.e_escola() to authenticated;
 grant execute on function public.pais_entrar(text, text), public.pais_sair(uuid), public.pais_dados(uuid),
   public.pais_bloquear(uuid, text, text, boolean), public.pais_limite(uuid, text, numeric),
   public.pais_marcar_lidas(uuid, text[]), public.pais_responder_evento(uuid, text, text, text),
-  public.pais_mudar_pin(uuid, text, text) to anon, authenticated;
+  public.pais_mudar_pin(uuid, text, text), public.pais_atualizar_perfil(uuid, text, text, jsonb) to anon, authenticated;
 grant select, insert, update, delete on public.registos to authenticated;

@@ -9,9 +9,9 @@
 
 const MENU = [
   { titulo: null, itens: ['painel'] },
-  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'acessosPais', 'reclamacoes'] },
+  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'reclamacoes'] },
   { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
-  { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa'] },
+  { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
   { titulo: 'Estoque', area: 'estoque', itens: ['produtos', 'movimentos'] },
   { titulo: 'Recursos Humanos', area: 'rh', itens: ['funcionarios', 'presencasFunc', 'ausencias', 'salarios'] },
   { titulo: 'Administrador', area: 'admin', itens: ['utilizadores', 'configuracoes', 'backup'] }
@@ -58,6 +58,7 @@ const App = {
     }
     if (DB.data.config.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
     Notif.limpar();
+    if (PaisEscola.processarPedidos()) DB.save();
     this.user = null;
     let id = null; try { id = sessionStorage.getItem(this.chaveSessao) || localStorage.getItem(this.chaveSessao); } catch (e) { }
     const u = id && DB.get('users', id); if (u && u.ativo && this.podeEntrar(u)) this.user = u;
@@ -108,7 +109,7 @@ const App = {
       if (this.emModoApp() || this.modulo) localStorage.setItem(this.chaveSessao, u.id);
       sessionStorage.setItem(this.chaveSessao, u.id);
     } catch (e) { }
-    location.hash = '#/painel'; this.render();
+    location.hash = this.modulo === 'cantina' || u.perfil === 'cantina' ? '#/venda' : '#/painel'; this.render();
   },
   sair() {
     this.user = null;
@@ -124,6 +125,7 @@ const App = {
       funcionarios: RH.alertasContrato().length,
       criancas: Adm.alertasSeguro().length,
       viaturas: Via.alertas().length,
+      pedidosPais: PaisEscola.pendentesAutorizados().length,
       carteiras: DB.list('criancas').filter(c => c.ativo && c.cartao && Carteira.saldo(c.id) <= 0).length,
       caixa: Cx.abertas().length,
       presencasFunc: RH.faltasHoje().length
@@ -158,9 +160,11 @@ const App = {
 
   render() {
     if (!this.user) return this.renderLogin();
-    let chave = location.hash.replace(/^#\/?/, '') || 'painel';
+    // na app da Cantina (PC da cantina) abre logo o ecrã de venda
+    const inicio = this.modulo === 'cantina' || this.user.perfil === 'cantina' ? 'venda' : 'painel';
+    let chave = location.hash.replace(/^#\/?/, '') || inicio;
     let p = Pages[chave];
-    if (!p || !this.pode(p.area)) { chave = 'painel'; p = Pages.painel; }
+    if (!p || !this.pode(p.area)) { chave = inicio; p = Pages[inicio]; }
     const cont = this.contadores();
     const nav = MENU.filter(g => !g.area || this.pode(g.area)).map(g => `
       ${g.titulo ? `<div class="nav-titulo">${UI.esc(g.titulo)}</div>` : ''}
