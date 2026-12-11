@@ -88,7 +88,7 @@ const DB = {
     const u = (nome, username, senha, perfil) => ({ id: Util.uid(), nome, username, senha: Util.hash(senha), perfil, ativo: true });
     return [
       u('Administrador Geral', 'admin', 'admin123', 'admin'),
-      u('Secretaria (Administração)', 'administracao', 'adm123', 'administracao'),
+      u('Secretaria', 'administracao', 'adm123', 'administracao'),
       u('Tesoureiro(a)', 'tesouraria', 'tes123', 'tesouraria'),
       u('Responsável do Estoque', 'estoque', 'est123', 'estoque'),
       u('Recursos Humanos', 'rh', 'rh123', 'rh'),

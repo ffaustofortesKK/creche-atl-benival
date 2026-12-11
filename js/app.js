@@ -9,7 +9,7 @@
 
 const MENU = [
   { titulo: null, itens: ['painel'] },
-  { titulo: 'Administração', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'siteCreche', 'reclamacoes'] },
+  { titulo: 'Secretaria', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'siteCreche', 'reclamacoes'] },
   { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
   { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
   { titulo: 'Estoque', area: 'estoque', itens: ['produtos', 'movimentos'] },
@@ -17,7 +17,7 @@ const MENU = [
   { titulo: 'Administrador', area: 'admin', itens: ['utilizadores', 'configuracoes', 'atualizacoes', 'backup'] }
 ];
 
-const MODULOS = { administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina', admin: 'Administrador' };
+const MODULOS = { administracao: 'Secretaria', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina', admin: 'Administrador' };
 
 const App = {
   user: null,
@@ -160,7 +160,7 @@ const App = {
 
   renderLogin() {
     const cfg = DB.data.config, m = this.modulo;
-    const contas = [['admin', 'admin123', 'Administrador (tudo)', 'admin'], ['administracao', 'adm123', 'Administração', 'administracao'],
+    const contas = [['admin', 'admin123', 'Administrador (tudo)', 'admin'], ['administracao', 'adm123', 'Secretaria', 'administracao'],
       ['tesouraria', 'tes123', 'Tesouraria', 'tesouraria'], ['estoque', 'est123', 'Estoque', 'estoque'], ['rh', 'rh123', 'Recursos Humanos', 'rh'], ['cantina', 'can123', 'Cantina', 'cantina']]
       .filter(c => this.podeEntrar({ perfil: c[3] }));
     const dicaIphone = this.ehIphone() && !this.emModoApp()

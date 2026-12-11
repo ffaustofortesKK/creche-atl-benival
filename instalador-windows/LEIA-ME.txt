@@ -6,7 +6,7 @@ CRECHE E ATL - BENIVAL - GESTAO  |  Instalacao no computador (Windows 10 / 11)
    (se o Windows avisar "O Windows protegeu o seu PC", clique em
    "Mais informacoes" e depois "Executar mesmo assim").
 3. Escolha os modulos para ESTE computador:
-      1 - Administracao      4 - Recursos Humanos
+      1 - Secretaria         4 - Recursos Humanos
       2 - Tesouraria         5 - Cantina
       3 - Estoque            6 - Administrador (ve tudo)
       Enter = todos

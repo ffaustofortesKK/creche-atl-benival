@@ -1,5 +1,5 @@
 /* =========================================================
-   SITE DA CRECHE — gestão do conteúdo (Administração)
+   SITE DA CRECHE — gestão do conteúdo (Secretaria)
    Tudo o que está marcado "publicado" aparece no site público (site/).
    As sugestões e reclamações enviadas pelo site chegam a "Reclamações".
    ========================================================= */

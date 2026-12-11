@@ -4,7 +4,7 @@
    ========================================================= */
 
 const RH = {
-  DEPS: ['Direção', 'Pedagógico', 'Administração', 'Cozinha', 'Limpeza', 'Transporte', 'Segurança', 'Saúde'],
+  DEPS: ['Direção', 'Pedagógico', 'Secretaria', 'Administração', 'Cozinha', 'Limpeza', 'Transporte', 'Segurança', 'Saúde'],
   CONTRATOS: ['Efetivo', 'Prazo determinado', 'Estágio', 'Prestação de serviços'],
   TIPOS_AUS: ['Férias', 'Falta justificada', 'Falta injustificada', 'Baixa médica', 'Licença de maternidade', 'Licença de paternidade', 'Formação', 'Outro'],
   filtro: { q: '', dep: '', estado: 'ativos' },

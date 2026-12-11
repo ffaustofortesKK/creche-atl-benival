@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.11.6",
+  "versao": "2026.12.11.7",
   "data": "2026-12-11",
   "notas": [
+    "O módulo \"Administração\" passa a chamar-se \"Secretaria\"",
     "Site da creche (atividades, mapa, contactos, novidades, galeria, quadro de honra, festa, sugestões e reclamações)",
     "Ao registar um aluno: cartão e acesso do encarregado à app criados logo",
     "Foto do aluno (escola e pais) no cartão, posto de entrada e cantina",

@@ -35,7 +35,7 @@ if (-not $navegador) {
 
 # 2) Escolher os módulos para este computador
 $modulos = [ordered]@{
-    '1' = @{ id = 'administracao'; nome = 'Administração';     ficheiro = 'index.html?modulo=administracao' }
+    '1' = @{ id = 'administracao'; nome = 'Secretaria';        ficheiro = 'index.html?modulo=administracao' }
     '2' = @{ id = 'tesouraria';    nome = 'Tesouraria';        ficheiro = 'index.html?modulo=tesouraria' }
     '3' = @{ id = 'estoque';       nome = 'Estoque';           ficheiro = 'index.html?modulo=estoque' }
     '4' = @{ id = 'rh';            nome = 'Recursos Humanos';  ficheiro = 'index.html?modulo=rh' }
@@ -83,6 +83,9 @@ foreach ($k in $escolha) {
     }
     Write-Host ("   [OK] Atalho criado: Creche e ATL Benival - {0}" -f $m.nome) -ForegroundColor Green
 }
+
+# O módulo "Administração" passou a chamar-se "Secretaria": apaga os atalhos com o nome antigo
+foreach ($pasta in @($ambiente, $menu)) { Remove-Item -Path (Join-Path $pasta 'Creche e ATL Benival - Administração.lnk') -Force -ErrorAction SilentlyContinue }
 
 # Atalho para atualizar (só no Menu Iniciar)
 $atu = $shell.CreateShortcut((Join-Path $menu 'Atualizar Creche e ATL Benival.lnk'))

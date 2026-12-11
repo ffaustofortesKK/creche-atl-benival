@@ -3,7 +3,7 @@
    Utilizadores e perfis, configurações da creche, cópias de segurança
    ========================================================= */
 
-const PERFIS = { admin: 'Administrador (acesso total)', administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina' };
+const PERFIS = { admin: 'Administrador (acesso total)', administracao: 'Secretaria', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina' };
 
 const Admin = {
   /* ================= PAINEL ================= */
@@ -57,7 +57,7 @@ const Admin = {
   renderUtilizadores(el) {
     el.innerHTML = UI.cabecalho('Utilizadores e acessos', 'Cada pessoa entra com o seu utilizador e só vê a sua área. O Administrador vê tudo.',
       `<button class="btn prim" onclick="Admin.formUser()">+ Novo utilizador</button>`) +
-      `<div class="perfis-info">${Object.entries({ admin: 'Tudo: Administração, Tesouraria, Estoque, RH e configurações', administracao: 'Crianças, posto de entrada com cartão, cartões, transporte, eventos, avisos e app dos pais', tesouraria: 'Propinas, faturas, carteiras (saldo), caixa, despesas, contabilidade', estoque: 'Produtos e movimentos de estoque', rh: 'Funcionários, presenças e faltas, férias, salários', cantina: 'Venda com cartão e ementa da cantina' }).map(([k, v]) => `<div><strong>${PERFIS[k]}</strong><small>${v}</small></div>`).join('')}</div>` +
+      `<div class="perfis-info">${Object.entries({ admin: 'Tudo: Secretaria, Tesouraria, Estoque, RH e configurações', administracao: 'Crianças, posto de entrada com cartão, cartões, transporte, eventos, avisos e app dos pais', tesouraria: 'Propinas, faturas, carteiras (saldo), caixa, despesas, contabilidade', estoque: 'Produtos e movimentos de estoque', rh: 'Funcionários, presenças e faltas, férias, salários', cantina: 'Venda com cartão e ementa da cantina' }).map(([k, v]) => `<div><strong>${PERFIS[k]}</strong><small>${v}</small></div>`).join('')}</div>` +
       UI.tabela(['Nome', 'Utilizador', 'Perfil', 'Estado', ''], DB.list('users').map(x => [
         `<strong>${UI.esc(x.nome)}</strong>${x.id === App.user.id ? ' ' + UI.badge('Você', 'azul') : ''}`, `<code>${UI.esc(x.username)}</code>`, UI.esc(PERFIS[x.perfil]),
         x.ativo ? UI.badge('Ativo', 'verde') : UI.badge('Bloqueado', 'cinza'),

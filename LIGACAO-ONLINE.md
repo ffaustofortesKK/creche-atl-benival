@@ -59,7 +59,7 @@ A ligação vale para todos os atalhos instalados nesse computador. Num computad
 
 ## 7. Dar acesso aos pais
 
-1. **Administração → App dos encarregados**.
+1. **Secretaria → App dos encarregados**.
 2. Em cada encarregado, carregue em **Criar acesso**. Aparece um **PIN de 6 números**, que só é mostrado uma vez.
 3. Imprima a carta (tem um código QR) ou envie a mensagem por WhatsApp. O link da carta **já leva a ligação**, por isso o pai só precisa do telefone e do PIN.
 4. O pai pode mudar o PIN na app. Se o esquecer, carregue em **Novo PIN**.
@@ -68,7 +68,7 @@ A ligação vale para todos os atalhos instalados nesse computador. Num computad
 
 ## 8. Ligar o site da creche
 
-1. Em **Administração → Site da creche → Publicar o site**, o sistema mostra uma linha começada por `window.SITE_CONFIG`.
+1. Em **Secretaria → Site da creche → Publicar o site**, o sistema mostra uma linha começada por `window.SITE_CONFIG`.
 2. Abra o ficheiro `site/config.js` no GitHub, carregue no lápis (editar), substitua o conteúdo por essa linha e carregue em **Commit changes**.
 3. O site fica em `https://ffaustofortesKK.github.io/creche-atl-benival/site/`.
 
@@ -85,7 +85,7 @@ Não. A app dos pais não tem acesso direto à base de dados. Só consegue pedir
 O sistema continua a funcionar no computador. As alterações ficam guardadas e são enviadas quando a internet voltar.
 
 **Os pais recebem notificações no telemóvel?**
-Recebem os alertas na app: entradas e saídas, compras, saldo esgotado, produtos bloqueados, eventos e avisos. Com a app aberta e as notificações ativadas (*Conta → Ativar notificações*), o telemóvel também mostra o aviso. Para avisos urgentes, a escola tem o botão de WhatsApp em *Administração → Avisos aos pais*.
+Recebem os alertas na app: entradas e saídas, compras, saldo esgotado, produtos bloqueados, eventos e avisos. Com a app aberta e as notificações ativadas (*Conta → Ativar notificações*), o telemóvel também mostra o aviso. Para avisos urgentes, a escola tem o botão de WhatsApp em *Secretaria → Avisos aos pais*.
 
 **O projeto pode parar?**
 No plano gratuito, um projeto sem uso durante vários dias pode ser colocado em pausa pelo Supabase. Com o uso diário da creche isso não acontece. Se acontecer, entre em supabase.com e carregue em **Restore project**.

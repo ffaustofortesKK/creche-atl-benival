@@ -4,7 +4,7 @@ Sistema para gerir a Creche e ATL - Benival, organizado em **4 áreas** e um per
 
 | Área | O que tem |
 |---|---|
-| **Administração** | Cadastro completo das crianças (encarregados, telefones, WhatsApp, BI/NIF, pessoas autorizadas a recolher, saúde, alergias, **seguro**), **entradas e saídas** diárias, **transporte** (rotas e motoristas), **viaturas** (matrícula, lugares, seguro, inspeção e licença com alertas, manutenções e abastecimentos) e **caixa de reclamações** dos pais com link de WhatsApp |
+| **Secretaria** | Cadastro completo das crianças (encarregados, telefones, WhatsApp, BI/NIF, pessoas autorizadas a recolher, saúde, alergias, **seguro**), **entradas e saídas** diárias, **transporte** (rotas e motoristas), **viaturas** (matrícula, lugares, seguro, inspeção e licença com alertas, manutenções e abastecimentos) e **caixa de reclamações** dos pais com link de WhatsApp |
 | **Tesouraria** | Propinas e transporte cobrados **automaticamente** todos os meses, **alertas de atraso** com lembrete por WhatsApp, registo de pagamentos com **fatura-recibo automática** (numerada, imprimível em PDF), cobranças avulsas (matrícula, uniforme…), pagamentos adiantados, **saídas de caixa** (dinheiro entregue para compras e combustível, com vale, prestação de contas e troco), despesas, saldo do caixa e **contabilidade** (exportação dos documentos do período em Excel) |
 | **Estoque** | Produtos da creche (alimentação, higiene, limpeza, material didático…), entradas e saídas com histórico, **alertas de stock baixo e de validade** |
 | **Recursos Humanos** | Ficha dos funcionários e contratos, **registo diário de presenças e faltas**, férias e licenças, processamento de salários com recibo de vencimento |
@@ -14,16 +14,16 @@ Cada funcionário entra com o seu utilizador e só vê a sua área. O painel ini
 
 ## Novidades: cartão do aluno, cantina e app dos pais
 
-- **Cartão do aluno com código QR** (*Administração → Cartões dos alunos*): imprime cartões em tamanho de cartão bancário. No **Posto de entrada**, passar o cartão regista a entrada e depois a saída, e os pais recebem o aviso.
+- **Cartão do aluno com código QR** (*Secretaria → Cartões dos alunos*): imprime cartões em tamanho de cartão bancário. No **Posto de entrada**, passar o cartão regista a entrada e depois a saída, e os pais recebem o aviso.
 - **Carteira / saldo** (*Tesouraria → Carteiras*): os pais carregam saldo na tesouraria (com recibo CR numerado). O aluno paga na cantina com o cartão.
 - **Cantina** (app própria, `cantina.html`): **Venda com cartão** de refeições da **ementa** e de produtos do estoque marcados "Vende-se aos alunos". A venda é recusada se o produto estiver bloqueado pelos pais, se o saldo não chegar ou se passar o limite diário, e os pais são avisados.
-- **Site da creche** (`site/`): atividades, localização por GPS, contactos, novidades, galeria, quadro de honra, festa de final de ano com contagem decrescente, e sugestões e reclamações (que chegam a *Reclamações*). O conteúdo é gerido em *Administração → Site da creche*.
+- **Site da creche** (`site/`): atividades, localização por GPS, contactos, novidades, galeria, quadro de honra, festa de final de ano com contagem decrescente, e sugestões e reclamações (que chegam a *Reclamações*). O conteúdo é gerido em *Secretaria → Site da creche*.
 - **Matrícula**: ao registar um aluno, o cartão e o acesso do encarregado à app são criados logo. A ficha tem a foto e a autorização (obrigatória) de publicação no site; só os alunos autorizados podem ir para o quadro de honra.
 - **Alergias**: produtos e pratos têm alergénios (marcados ou detetados no nome e nos ingredientes). Se a ficha da criança tiver essa alergia, a cantina recusa a venda e os pais recebem um alerta.
 - **Produtos da cantina** (*Cantina → Produtos da cantina*): bebidas, refeições, sobremesas, snacks, fruta…, com preço, alergénios e controlo de stock opcional.
-- **Ficha preenchida pelos pais**: na app, os pais atualizam a saúde, o seguro e os autorizados a recolher. Saúde e seguro entram logo; os autorizados precisam da confirmação da secretaria (*Administração → Fichas dos pais*).
-- **Eventos** (*Administração → Eventos*): passeios, festas, reuniões, com horário, local e valor. A cobrança é criada sozinha e os pais respondem "Vai / Não vai" na app.
-- **Avisos aos pais** e **App dos encarregados** (*Administração*): acessos por telefone + PIN, carta com código QR para os pais.
+- **Ficha preenchida pelos pais**: na app, os pais atualizam a saúde, o seguro e os autorizados a recolher. Saúde e seguro entram logo; os autorizados precisam da confirmação da secretaria (*Secretaria → Fichas dos pais*).
+- **Eventos** (*Secretaria → Eventos*): passeios, festas, reuniões, com horário, local e valor. A cobrança é criada sozinha e os pais respondem "Vai / Não vai" na app.
+- **Avisos aos pais** e **App dos encarregados** (*Secretaria*): acessos por telefone + PIN, carta com código QR para os pais.
 - **App dos encarregados** (`pais.html`): presenças, propinas, saldo e movimentos, limite diário, ementa e produtos com **bloqueio**, eventos e alertas.
 - **Ligação online** (Supabase): todos os computadores e a app dos pais com os mesmos dados. Ver **[LIGACAO-ONLINE.md](LIGACAO-ONLINE.md)**.
 
@@ -31,7 +31,7 @@ Cada funcionário entra com o seu utilizador e só vê a sua área. O painel ini
 
 | Aplicação | Onde | Quem entra |
 |---|---|---|
-| Creche e ATL Benival - Administração | PC (atalho) | Administração e Administrador |
+| Creche e ATL Benival - Secretaria | PC (atalho) | Secretaria e Administrador |
 | Creche e ATL Benival - Tesouraria | PC (atalho) | Tesouraria e Administrador |
 | Creche e ATL Benival - Estoque | PC (atalho) | Estoque e Administrador |
 | Creche e ATL Benival - Recursos Humanos | PC (atalho) | RH e Administrador |
@@ -74,7 +74,7 @@ Contas iniciais (**altere as senhas** depois de entrar, no botão "Senha"):
 | Utilizador | Senha | Perfil |
 |---|---|---|
 | admin | admin123 | Administrador (tudo) |
-| administracao | adm123 | Administração |
+| administracao | adm123 | Secretaria |
 | tesouraria | tes123 | Tesouraria |
 | estoque | est123 | Estoque |
 | rh | rh123 | Recursos Humanos |

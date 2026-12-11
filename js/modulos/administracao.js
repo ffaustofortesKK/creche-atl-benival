@@ -170,7 +170,7 @@ const Adm = {
         acesso = r ? `<h3>📱 App do encarregado</h3><div class="pin-caixa"><small>${UI.esc(e.nome)} · telefone ${UI.esc(tel)}</small><strong>${r.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</strong><small>PIN de acesso (só é mostrado agora)</small></div>${PaisEscola.htmlCarta(r.enc, r.pin)}` : '';
         if (r) this._msgAcesso = PaisEscola.mensagemAcesso(r.enc, r.pin);
       }
-    } else acesso = `<p class="nota">Sem telefone válido do encarregado: crie o acesso à app depois em Administração → App dos encarregados.</p>`;
+    } else acesso = `<p class="nota">Sem telefone válido do encarregado: crie o acesso à app depois em Secretaria → App dos encarregados.</p>`;
     UI.modal('Registo concluído — ' + c.nome, `<div class="painel-ok">✔ ${UI.esc(c.nome)} foi registado(a). O cartão do aluno foi criado.</div>
       <div class="registo-grid"><div><h3>🪪 Cartão do aluno</h3>${Cartao.htmlCartao(c)}</div><div>${acesso}</div></div>`, {
       largo: true,
@@ -305,7 +305,7 @@ const Adm = {
       ${UI.campo(`Valor mensal (${DB.data.config.moeda})`, 'valorMensal', r.valorMensal, { tipo: 'number', min: 0, req: true })}
       ${UI.campo('Motorista', 'motorista', r.motorista, { req: true })}
       ${UI.campo('Telefone do motorista', 'telefoneMotorista', r.telefoneMotorista, { tipo: 'tel' })}
-      ${UI.campo('Viatura', 'viaturaId', r.viaturaId, { tipo: 'select', opcoes: Via.opcoes(), ajuda: 'Registe as viaturas em Administração → Viaturas' })}
+      ${UI.campo('Viatura', 'viaturaId', r.viaturaId, { tipo: 'select', opcoes: Via.opcoes(), ajuda: 'Registe as viaturas em Secretaria → Viaturas' })}
       ${UI.campo('Capacidade (lugares)', 'capacidade', r.capacidade, { tipo: 'number', min: 0, ajuda: 'Vazio = lugares da viatura' })}
       ${UI.campo('Horário (ida / volta)', 'horario', r.horario, { ph: '07:00 / 17:30' })}
       ${UI.campo('Paragens', 'paragens', r.paragens, { tipo: 'textarea', largo: true })}</div>`, {

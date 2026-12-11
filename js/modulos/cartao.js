@@ -1,6 +1,6 @@
 /* =========================================================
    CARTÃO DO ALUNO (código QR)
-   - Administração: emitir/imprimir cartões, Posto de entrada (entrada/saída com o cartão)
+   - Secretaria: emitir/imprimir cartões, Posto de entrada (entrada/saída com o cartão)
    - Tesouraria: carteira (saldo) de cada aluno, carregamentos, Venda com cartão (loja escolar)
    O leitor aceita: leitor de QR USB (funciona como teclado), câmara (quando o
    navegador suporta) ou escolha manual do aluno.
