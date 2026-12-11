@@ -49,6 +49,8 @@ const Fonte = {
       return p && (p.definidoEm || '') > (a && a.pinDefinidoEm || '') ? p.pinHash : a && a.pinHash;
     },
     entrar(tel, pin) {
+      // sem ligação online e sem dados da creche neste aparelho: o erro não é do PIN
+      if (!DB.list('acessosPais').length) throw new Error('SEM_LIGACAO');
       const a = DB.list('acessosPais').find(x => x.telefone === tel);
       if (!a || a.ativo === false || this.pinEmVigor(tel) !== sha256(tel + ':' + pin)) throw new Error('Telefone ou PIN incorretos.');
       return { token: 'local:' + tel, nome: a.nome };
@@ -159,7 +161,17 @@ const P = {
       const r = await Fonte.entrar(tel, pin);
       this.sessao = { token: r.token, nome: r.nome, telefone: tel }; ls.set('pais_sessao', this.sessao);
       this.aba = 'inicio'; await this.atualizar();
-    } catch (e) { this.toast(e.message, true); b.disabled = false; b.textContent = 'Entrar'; }
+    } catch (e) {
+      if (e.message === 'SEM_LIGACAO') this.avisoSemLigacao();
+      else this.toast(e.message, true);
+      b.disabled = false; b.textContent = 'Entrar';
+    }
+  },
+  avisoSemLigacao() {
+    const el = document.getElementById('aviso-ligacao'); if (!el) return;
+    el.hidden = false;
+    el.innerHTML = `<b>Esta app ainda não está ligada à creche.</b> O telefone e o PIN podem estar certos: os dados ainda estão só no computador da creche.
+      Para a app funcionar no seu telemóvel, a creche tem de ativar a <b>ligação online</b> e enviar-lhe o link novo (a carta ou a mensagem de WhatsApp gerada depois de ligar).`;
   },
   async sair() { await Fonte.sair(this.sessao.token); this.sessao = null; this.d = null; ls.del('pais_sessao'); this.render(); },
 
@@ -244,7 +256,8 @@ const P = {
       <button class="p-btn prim" type="submit">Entrar</button>
       ${this.instalarEvento && !standalone ? `<button type="button" class="p-btn" onclick="P.instalarEvento.prompt()">⬇ Instalar a app</button>` : ''}
       ${iphone && !standalone ? `<p class="p-dica">No iPhone: toque em <b>Partilhar</b> e depois em <b>Adicionar ao ecrã principal</b>.</p>` : ''}
-      ${Fonte.online() ? '' : `<p class="p-dica">Demonstração: telefone <b>923456789</b>, PIN <b>123456</b>. O PIN verdadeiro é dado pela escola.</p>`}
+      <p id="aviso-ligacao" class="p-aviso" hidden></p>
+      ${!Fonte.online() && DB.list('acessosPais').some(a => a.telefone === '923456789') ? `<p class="p-dica">Demonstração: telefone <b>923456789</b>, PIN <b>123456</b>. O PIN verdadeiro é dado pela escola.</p>` : ''}
       <p class="p-mini">Esqueceu o PIN? Peça um novo na secretaria.</p></form></div>`;
     document.getElementById('f-login').addEventListener('submit', e => { e.preventDefault(); this.entrar(e.target); });
   },

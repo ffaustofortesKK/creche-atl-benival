@@ -1,6 +1,6 @@
 /* Service worker: permite instalar a app e usá-la sem internet.
    Ao publicar uma versão nova, mude o número em VERSAO para os telemóveis atualizarem. */
-const VERSAO = 'atl-benival-v13';
+const VERSAO = 'atl-benival-v14';
 const FICHEIROS = [
   './', './index.html', './admin.html', './cantina.html', './pais.html', './css/style.css', './css/pais.css',
   './js/versao.js', './js/db.js', './js/ui.js', './js/exportar.js', './js/sha256.js', './js/alergias.js', './js/vendor/qrcode.js', './js/nuvem.js', './js/pais.js', './js/app.js',
