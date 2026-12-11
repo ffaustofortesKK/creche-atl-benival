@@ -26,7 +26,9 @@ const Cartao = {
   conteudoQR(c) { return 'BNV:' + c.cartao.codigo; },
   emitir(c) { c.cartao = { codigo: this.codigoNovo(), emitidoEm: Util.hoje(), ativo: true }; },
   porCodigo(texto) {
-    const cod = String(texto || '').trim().toUpperCase().replace(/^BNV:/, '').replace(/[^A-Z0-9]/g, '');
+    // Tolera leitores com teclado diferente (ex.: ":" lido como "Ç"): limpa e tira o prefixo BNV.
+    let cod = String(texto || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cod.length === 11 && cod.startsWith('BNV')) cod = cod.slice(3);
     if (!cod) return null;
     return DB.list('criancas').find(c => c.ativo && c.cartao && c.cartao.ativo !== false && c.cartao.codigo === cod) || null;
   },
@@ -92,6 +94,19 @@ const Cartao = {
       acao(c);
     });
     if (!document.getElementById('modal-root').innerHTML) i.focus();
+    // Leitor sempre pronto: se o cursor saiu da caixa, uma leitura rápida (leitor USB/Bluetooth) é apanhada na mesma.
+    if (this._teclaGlobal) document.removeEventListener('keydown', this._teclaGlobal, true);
+    let buf = '', ult = 0;
+    this._teclaGlobal = e => {
+      const alvo = e.target, campo = alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT' || alvo.isContentEditable);
+      const inp = document.getElementById('leitor-input');
+      if (!inp) { document.removeEventListener('keydown', this._teclaGlobal, true); this._teclaGlobal = null; return; }
+      if (campo || document.getElementById('modal-root').innerHTML) return;
+      const agora = Date.now(); if (agora - ult > 80) buf = ''; ult = agora;
+      if (e.key === 'Enter') { if (buf.length >= 6) { e.preventDefault(); const v = buf; buf = ''; const c = this.porCodigo(v); if (c) acao(c); else { this.som(false); UI.toast('Cartão não reconhecido: ' + v, 'erro'); } } buf = ''; return; }
+      if (e.key.length === 1) buf += e.key;
+    };
+    document.addEventListener('keydown', this._teclaGlobal, true);
   },
   som(ok) {
     try {

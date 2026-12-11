@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.11.15",
+  "versao": "2026.12.11.16",
   "data": "2026-12-11",
   "notas": [
+    "Leitor de QR sempre pronto no posto de entrada e na cantina (mesmo com o cursor fora da caixa) e compatível com leitores configurados com outro teclado",
     "Cantina: categorias na altura da venda (Ementa, Bebidas, Refeições, Sobremesas…). RH: férias na ficha do colaborador (dias por ano, transitados, férias marcadas e saldo)",
     "App \"Benival — Todas as apps\": instala-se uma vez no telemóvel e abre todas as outras (botão ⬅ Apps para voltar)",
     "O módulo \"Estoque\" passa a chamar-se \"Armazém\"",
