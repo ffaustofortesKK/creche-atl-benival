@@ -2,7 +2,7 @@
   "id": "atl-benival-gestao",
   "name": "Creche e ATL - Benival — Gestão",
   "short_name": "Benival",
-  "description": "Gestão da Creche e ATL - Benival: crianças, propinas, estoque e recursos humanos.",
+  "description": "Gestão da Creche e ATL - Benival: crianças, propinas, armazém e recursos humanos.",
   "lang": "pt",
   "start_url": "./index.html",
   "scope": "./",

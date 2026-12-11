@@ -8,7 +8,7 @@ CRECHE E ATL - BENIVAL - GESTAO  |  Instalacao no computador (Windows 10 / 11)
 3. Escolha os modulos para ESTE computador:
       1 - Secretaria         4 - Recursos Humanos
       2 - Tesouraria         5 - Cantina
-      3 - Estoque            6 - Administrador (ve tudo)
+      3 - Armazem            6 - Administrador (ve tudo)
       Enter = todos
 4. Use os atalhos "Creche e ATL Benival - ..." no Ambiente de Trabalho.
 

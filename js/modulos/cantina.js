@@ -28,7 +28,7 @@ const Cantina = {
           ${l.map(e => `<div class="ementa-item ${e.disponivel === false ? 'indisp' : ''}" onclick="Cantina.form('${e.id}')"><small>${UI.esc(e.refeicao)}</small><strong>${UI.esc(e.prato)}</strong>${e.descricao ? `<span>${UI.esc(e.descricao)}</span>` : ''}${Alergias.doItem(e).length ? `<span class="txt-vermelho">Contém: ${UI.esc(Alergias.doItem(e).join(', '))}</span>` : ''}<b>${Number(e.preco) ? UI.money(e.preco) : 'Incluído'}</b></div>`).join('') || '<p class="suave">Sem pratos.</p>'}
           <button class="btn peq" onclick="Cantina.form(null,'${d}')">+ Adicionar</button></div>`;
       }).join('')}</div>
-      <p class="nota">Preço 0 = refeição incluída na propina (aparece aos pais, mas não se vende com o cartão). Clique num prato para editar. Os produtos (sumos, bolachas…) vêm do Estoque: marque "Vende-se aos alunos" no produto.</p>`;
+      <p class="nota">Preço 0 = refeição incluída na propina (aparece aos pais, mas não se vende com o cartão). Clique num prato para editar. Os produtos (sumos, bolachas…) vêm do Armazém: marque "Vende-se aos alunos" no produto.</p>`;
   },
   form(id, data) {
     const e = id ? DB.get('ementa', id) : { data: data || Util.hoje(), refeicao: 'Almoço', disponivel: true, preco: 0 };

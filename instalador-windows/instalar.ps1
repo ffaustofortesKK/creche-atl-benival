@@ -37,7 +37,7 @@ if (-not $navegador) {
 $modulos = [ordered]@{
     '1' = @{ id = 'administracao'; nome = 'Secretaria';        ficheiro = 'index.html?modulo=administracao' }
     '2' = @{ id = 'tesouraria';    nome = 'Tesouraria';        ficheiro = 'index.html?modulo=tesouraria' }
-    '3' = @{ id = 'estoque';       nome = 'Estoque';           ficheiro = 'index.html?modulo=estoque' }
+    '3' = @{ id = 'estoque';       nome = 'Armazém';           ficheiro = 'index.html?modulo=estoque' }
     '4' = @{ id = 'rh';            nome = 'Recursos Humanos';  ficheiro = 'index.html?modulo=rh' }
     '5' = @{ id = 'cantina';       nome = 'Cantina';           ficheiro = 'cantina.html' }
     '6' = @{ id = 'admin';         nome = 'Administrador';     ficheiro = 'admin.html' }
@@ -85,7 +85,7 @@ foreach ($k in $escolha) {
 }
 
 # O módulo "Administração" passou a chamar-se "Secretaria": apaga os atalhos com o nome antigo
-foreach ($pasta in @($ambiente, $menu)) { Remove-Item -Path (Join-Path $pasta 'Creche e ATL Benival - Administração.lnk') -Force -ErrorAction SilentlyContinue }
+foreach ($pasta in @($ambiente, $menu)) { foreach ($velho in @('Administração','Estoque')) { Remove-Item -Path (Join-Path $pasta ('Creche e ATL Benival - {0}.lnk' -f $velho)) -Force -ErrorAction SilentlyContinue } }
 
 # Atalho para atualizar (só no Menu Iniciar)
 $atu = $shell.CreateShortcut((Join-Path $menu 'Atualizar Creche e ATL Benival.lnk'))

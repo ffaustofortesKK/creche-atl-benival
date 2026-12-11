@@ -12,12 +12,12 @@ const MENU = [
   { titulo: 'Secretaria', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'siteCreche', 'reclamacoes'] },
   { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
   { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
-  { titulo: 'Estoque', area: 'estoque', itens: ['produtos', 'movimentos'] },
+  { titulo: 'Armazém', area: 'estoque', itens: ['produtos', 'movimentos'] },
   { titulo: 'Recursos Humanos', area: 'rh', itens: ['funcionarios', 'presencasFunc', 'ausencias', 'salarios'] },
   { titulo: 'Administrador', area: 'admin', itens: ['utilizadores', 'configuracoes', 'atualizacoes', 'backup'] }
 ];
 
-const MODULOS = { administracao: 'Secretaria', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina', admin: 'Administrador' };
+const MODULOS = { administracao: 'Secretaria', tesouraria: 'Tesouraria', estoque: 'Armazém', rh: 'Recursos Humanos', cantina: 'Cantina', admin: 'Administrador' };
 
 const App = {
   user: null,
@@ -152,7 +152,11 @@ const App = {
     if (!n) return '';
     return `<a class="alerta-propinas" href="#/cobrancas" title="${n} aluno(s) com propinas em atraso"><span class="ap-ic">💰</span><span class="ap-n">${n}</span><span class="ap-t">${n === 1 ? 'aluno com propina' : 'alunos com propinas'} em atraso</span></a>`;
   },
+  /* Aberto a partir da app "Benival — Todas as apps": mostra o botão para voltar à lista. */
+  doLancador() { try { if (/[?&]lancador=1/.test(location.search)) sessionStorage.setItem('benival_lancador', '1'); return sessionStorage.getItem('benival_lancador') === '1'; } catch (e) { return false; } },
+  botaoLancador() { return this.doLancador() ? `<a class="btn peq" href="instalar.html" title="Voltar à lista de apps">⬅ Apps</a>` : ''; },
   botaoInstalar() {
+    if (this.doLancador()) return this.botaoLancador();
     if (this.emModoApp()) return '';
     if (this.instalarEvento) return `<button type="button" class="btn peq instalar" onclick="App.instalar()">⬇ Instalar aplicação</button>`;
     return '';
@@ -161,7 +165,7 @@ const App = {
   renderLogin() {
     const cfg = DB.data.config, m = this.modulo;
     const contas = [['admin', 'admin123', 'Administrador (tudo)', 'admin'], ['administracao', 'adm123', 'Secretaria', 'administracao'],
-      ['tesouraria', 'tes123', 'Tesouraria', 'tesouraria'], ['estoque', 'est123', 'Estoque', 'estoque'], ['rh', 'rh123', 'Recursos Humanos', 'rh'], ['cantina', 'can123', 'Cantina', 'cantina']]
+      ['tesouraria', 'tes123', 'Tesouraria', 'tesouraria'], ['estoque', 'est123', 'Armazém', 'estoque'], ['rh', 'rh123', 'Recursos Humanos', 'rh'], ['cantina', 'can123', 'Cantina', 'cantina']]
       .filter(c => this.podeEntrar({ perfil: c[3] }));
     const dicaIphone = this.ehIphone() && !this.emModoApp()
       ? `<p class="dica-instalar">No iPhone: toque em <strong>Partilhar</strong> (quadrado com seta) e depois em <strong>Adicionar ao ecrã principal</strong> para instalar a app.</p>` : '';

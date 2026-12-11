@@ -3,7 +3,7 @@
    Utilizadores e perfis, configurações da creche, cópias de segurança
    ========================================================= */
 
-const PERFIS = { admin: 'Administrador (acesso total)', administracao: 'Secretaria', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina' };
+const PERFIS = { admin: 'Administrador (acesso total)', administracao: 'Secretaria', tesouraria: 'Tesouraria', estoque: 'Armazém', rh: 'Recursos Humanos', cantina: 'Cantina' };
 
 const Admin = {
   /* ================= PAINEL ================= */
@@ -57,7 +57,7 @@ const Admin = {
   renderUtilizadores(el) {
     el.innerHTML = UI.cabecalho('Utilizadores e acessos', 'Cada pessoa entra com o seu utilizador e só vê a sua área. O Administrador vê tudo.',
       `<button class="btn prim" onclick="Admin.formUser()">+ Novo utilizador</button>`) +
-      `<div class="perfis-info">${Object.entries({ admin: 'Tudo: Secretaria, Tesouraria, Estoque, RH e configurações', administracao: 'Crianças, posto de entrada com cartão, cartões, transporte, eventos, avisos e app dos pais', tesouraria: 'Propinas, faturas, carteiras (saldo), caixa, despesas, contabilidade', estoque: 'Produtos e movimentos de estoque', rh: 'Funcionários, presenças e faltas, férias, salários', cantina: 'Venda com cartão e ementa da cantina' }).map(([k, v]) => `<div><strong>${PERFIS[k]}</strong><small>${v}</small></div>`).join('')}</div>` +
+      `<div class="perfis-info">${Object.entries({ admin: 'Tudo: Secretaria, Tesouraria, Armazém, RH e configurações', administracao: 'Crianças, posto de entrada com cartão, cartões, transporte, eventos, avisos e app dos pais', tesouraria: 'Propinas, faturas, carteiras (saldo), caixa, despesas, contabilidade', estoque: 'Produtos e movimentos do armazém', rh: 'Funcionários, presenças e faltas, férias, salários', cantina: 'Venda com cartão e ementa da cantina' }).map(([k, v]) => `<div><strong>${PERFIS[k]}</strong><small>${v}</small></div>`).join('')}</div>` +
       UI.tabela(['Nome', 'Utilizador', 'Perfil', 'Estado', ''], DB.list('users').map(x => [
         `<strong>${UI.esc(x.nome)}</strong>${x.id === App.user.id ? ' ' + UI.badge('Você', 'azul') : ''}`, `<code>${UI.esc(x.username)}</code>`, UI.esc(PERFIS[x.perfil]),
         x.ativo ? UI.badge('Ativo', 'verde') : UI.badge('Bloqueado', 'cinza'),
@@ -160,7 +160,7 @@ const Admin = {
           <button class="btn prim" onclick="Admin.exportar()">Descarregar cópia (.json)</button></section>
         <section class="cartao"><h3>Importar</h3><p>Repõe os dados a partir de uma cópia. <strong>Substitui</strong> todos os dados atuais.</p>
           <input type="file" accept=".json,application/json" id="ficheiro-import"><button class="btn" onclick="Admin.importar()">Importar cópia</button></section>
-        <section class="cartao"><h3>Começar a usar a sério</h3><p>Apaga as crianças, pagamentos, estoque e funcionários de demonstração. Mantém os utilizadores e as configurações.</p>
+        <section class="cartao"><h3>Começar a usar a sério</h3><p>Apaga as crianças, pagamentos, armazém e funcionários de demonstração. Mantém os utilizadores e as configurações.</p>
           <button class="btn perigo" onclick="Admin.limpar()">Apagar dados de demonstração</button></section>
         <section class="cartao"><h3>Repor demonstração</h3><p>Volta ao estado inicial com dados de exemplo e os utilizadores padrão.</p>
           <button class="btn" onclick="Admin.repor()">Repor dados de exemplo</button></section></div>`;
@@ -182,7 +182,7 @@ const Admin = {
     };
     r.readAsText(f);
   },
-  limpar() { UI.confirmar('Apagar todas as crianças, pagamentos, faturas, estoque, funcionários e registos? Os utilizadores e as configurações mantêm-se. Esta ação não pode ser desfeita.', () => { DB.limparTudo(); UI.toast('Dados apagados. Pode começar a registar.'); App.render(); }, 'Apagar tudo'); },
+  limpar() { UI.confirmar('Apagar todas as crianças, pagamentos, faturas, armazém, funcionários e registos? Os utilizadores e as configurações mantêm-se. Esta ação não pode ser desfeita.', () => { DB.limparTudo(); UI.toast('Dados apagados. Pode começar a registar.'); App.render(); }, 'Apagar tudo'); },
   repor() { UI.confirmar('Repor os dados de exemplo? Os dados atuais serão perdidos.', () => { DB.repor(); App.init(true); UI.toast('Dados de exemplo repostos.'); }, 'Repor'); }
 };
 

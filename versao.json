@@ -1,7 +1,9 @@
 {
-  "versao": "2026.12.11.12",
+  "versao": "2026.12.11.14",
   "data": "2026-12-11",
   "notas": [
+    "App \"Benival — Todas as apps\": instala-se uma vez no telemóvel e abre todas as outras (botão ⬅ Apps para voltar)",
+    "O módulo \"Estoque\" passa a chamar-se \"Armazém\"",
     "Ícones novos e diferentes para cada app; página instalar.html para instalar todas no telemóvel",
     "Apps próprias para instalar no telemóvel: Secretaria, Tesouraria, Estoque e RH (além de Administrador e Cantina)",
     "App dos pais sem ligação online: atualizações por WhatsApp (protegidas pelo PIN) e envio das alterações dos pais à escola",

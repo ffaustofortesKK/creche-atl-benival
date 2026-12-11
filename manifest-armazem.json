@@ -1,0 +1,30 @@
+{
+  "id": "atl-benival-armazem",
+  "name": "Creche e ATL - Benival — Armazém",
+  "short_name": "Benival Armazém",
+  "lang": "pt",
+  "start_url": "./armazem.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f2e2b",
+  "icons": [
+    {
+      "src": "icons/estoque-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/estoque-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/estoque-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Produtos, entradas e saídas do armazém."
+}

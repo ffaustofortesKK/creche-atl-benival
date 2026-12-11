@@ -1,7 +1,7 @@
 {
   "id": "atl-benival-estoque",
-  "name": "Creche e ATL - Benival — Estoque",
-  "short_name": "Benival Estoque",
+  "name": "Creche e ATL - Benival — Armazém",
+  "short_name": "Benival Armazém",
   "lang": "pt",
   "start_url": "./estoque.html",
   "scope": "./",
@@ -26,5 +26,5 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Produtos, entradas e saídas de estoque."
+  "description": "Produtos, entradas e saídas do armazém."
 }

@@ -90,7 +90,7 @@ const DB = {
       u('Administrador Geral', 'admin', 'admin123', 'admin'),
       u('Secretaria', 'administracao', 'adm123', 'administracao'),
       u('Tesoureiro(a)', 'tesouraria', 'tes123', 'tesouraria'),
-      u('Responsável do Estoque', 'estoque', 'est123', 'estoque'),
+      u('Responsável do Armazém', 'estoque', 'est123', 'estoque'),
       u('Recursos Humanos', 'rh', 'rh123', 'rh'),
       u('Cantina', 'cantina', 'can123', 'cantina')
     ];
@@ -154,7 +154,7 @@ const DB = {
     };
   },
 
-  // Apaga os registos (crianças, pagamentos, estoque, etc.) mas mantém utilizadores e configurações
+  // Apaga os registos (crianças, pagamentos, armazém, etc.) mas mantém utilizadores e configurações
   limparTudo() {
     const { users, config } = this.data;
     this.data = { users, config };

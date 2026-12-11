@@ -195,7 +195,7 @@ const Cartao = {
             const bloq = pr.bloqueados.includes(p.id), sem = this.semStock(p), alg = Alergias.conflito(c.saude?.alergias, p);
             return `<button type="button" class="pv ${bloq ? 'bloqueado' : ''} ${alg.length ? 'alergia' : ''}" ${sem ? 'disabled' : ''} onclick="Cartao.adicionar('${p.id}')">
               <strong>${UI.esc(p.nome)}</strong><span>${UI.money(p.precoVenda)}</span><small>${alg.length ? '⚠ Alergia: ' + UI.esc(alg.join(', ')) : bloq ? '⛔ Bloqueado pelos pais' : sem ? 'Esgotado' : p.ementa ? '🍽 Ementa de hoje' : p.controlaStock === false ? UI.esc(p.categoria || '') : `${UI.esc(p.quantidade)} ${UI.esc(p.unidade || '')}`}</small></button>`;
-          }).join('') || '<div class="vazio">Não há nada à venda. Crie a ementa de hoje (Cantina → Ementa) ou, em Estoque → Produtos, marque produtos como "Vende-se aos alunos".</div>'}</div></div>
+          }).join('') || '<div class="vazio">Não há nada à venda. Crie a ementa de hoje (Cantina → Ementa) ou, em Armazém → Produtos, marque produtos como "Vende-se aos alunos".</div>'}</div></div>
         <div class="carrinho"><h3>Compra</h3>${itens.length ? itens.map(x => `<div class="cr-linha"><span>${UI.esc(x.p.nome)}</span>
             <div class="cr-qtd"><button type="button" class="btn peq" onclick="Cartao.mudarQtd('${x.p.id}',-1)">−</button><b>${x.q}</b><button type="button" class="btn peq" onclick="Cartao.mudarQtd('${x.p.id}',1)">+</button></div>
             <strong>${UI.money(x.q * x.p.precoVenda)}</strong></div>`).join('') : '<p class="suave">Toque nos produtos para adicionar.</p>'}
@@ -227,7 +227,7 @@ const Cartao = {
       return;
     }
     const q = (this.carrinho[pid] || 0) + 1;
-    if (q > this.limiteStock(p)) { UI.toast(`Só há ${p.quantidade} em estoque.`, 'erro'); return; }
+    if (q > this.limiteStock(p)) { UI.toast(`Só há ${p.quantidade} no armazém.`, 'erro'); return; }
     this.carrinho[pid] = q; App.render();
   },
   mudarQtd(pid, d) { const q = (this.carrinho[pid] || 0) + d; if (q <= 0) delete this.carrinho[pid]; else if (q <= this.limiteStock(this.item(pid))) this.carrinho[pid] = q; App.render(); },

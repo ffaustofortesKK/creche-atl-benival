@@ -2,7 +2,7 @@
   "id": "atl-benival-admin",
   "name": "Creche e ATL - Benival — Administrador",
   "short_name": "Benival Admin",
-  "description": "App do Administrador da Creche e ATL - Benival: acesso a Administração, Tesouraria, Estoque e Recursos Humanos.",
+  "description": "App do Administrador da Creche e ATL - Benival: acesso a Administração, Tesouraria, Armazém e Recursos Humanos.",
   "lang": "pt",
   "start_url": "./admin.html",
   "scope": "./",

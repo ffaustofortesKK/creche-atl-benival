@@ -1,12 +1,12 @@
 /* Service worker: permite instalar a app e usá-la sem internet.
    Ao publicar uma versão nova, mude o número em VERSAO para os telemóveis atualizarem. */
-const VERSAO = 'atl-benival-v17';
+const VERSAO = 'atl-benival-v19';
 const FICHEIROS = [
-  './', './index.html', './admin.html', './cantina.html', './secretaria.html', './tesouraria.html', './estoque.html', './rh.html', './pais.html', './instalar.html', './css/style.css', './css/pais.css',
+  './', './index.html', './admin.html', './cantina.html', './secretaria.html', './tesouraria.html', './estoque.html', './armazem.html', './rh.html', './pais.html', './instalar.html', './css/style.css', './css/pais.css',
   './js/versao.js', './js/db.js', './js/ui.js', './js/exportar.js', './js/sha256.js', './js/alergias.js', './js/pais-dados.js', './js/vendor/qrcode.js', './js/nuvem.js', './js/pais.js', './js/app.js',
   './js/modulos/administracao.js', './js/modulos/viaturas.js', './js/modulos/tesouraria.js', './js/modulos/caixa.js', './js/modulos/contabilidade.js', './js/modulos/estoque.js',
   './js/modulos/rh.js', './js/modulos/cartao.js', './js/modulos/cantina.js', './js/modulos/pais-escola.js', './js/modulos/site.js', './js/modulos/administrador.js',
-  './site/index.html', './site/site.css', './site/site.js', './site/config.js', './manifest.json', './manifest-admin.json', './manifest-cantina.json', './manifest-secretaria.json', './manifest-tesouraria.json', './manifest-estoque.json', './manifest-rh.json', './manifest-pais.json',
+  './site/index.html', './site/site.css', './site/site.js', './site/config.js', './manifest.json', './manifest-admin.json', './manifest-cantina.json', './manifest-secretaria.json', './manifest-tesouraria.json', './manifest-estoque.json', './manifest-armazem.json', './manifest-rh.json', './manifest-pais.json', './manifest-todas.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/admin-192.png', './icons/admin-512.png', './icons/pais-192.png', './icons/pais-512.png', './icons/cantina-192.png', './icons/cantina-512.png'
 ];
 

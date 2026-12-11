@@ -86,7 +86,7 @@ const Est = {
       onSubmit: (d, form) => {
         const q = Number(d.quantidade);
         if (!(q > 0)) { UI.toast('Indique uma quantidade maior que zero.', 'erro'); return false; }
-        if (!ent && q > Number(p.quantidade)) { UI.toast(`Só há ${p.quantidade} ${p.unidade} em estoque.`, 'erro'); return false; }
+        if (!ent && q > Number(p.quantidade)) { UI.toast(`Só há ${p.quantidade} ${p.unidade} no armazém.`, 'erro'); return false; }
         p.quantidade = Math.round((Number(p.quantidade) + (ent ? q : -q)) * 1000) / 1000;
         if (ent) { if (d.preco) p.preco = d.preco; if (d.validade) p.validade = d.validade; if (d.fornecedor) p.fornecedor = d.fornecedor; }
         DB.data.movimentos.push({ id: Util.uid(), produtoId: p.id, produtoNome: p.nome, tipo, quantidade: q, data: d.data, motivo: d.motivo, responsavel: d.responsavel, obs: d.obs, preco: d.preco || 0 });
