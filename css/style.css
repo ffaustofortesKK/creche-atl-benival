@@ -301,3 +301,5 @@ legend { font-weight: 600; padding: 0 6px; color: var(--prim-esc); }
 
 .pv.alergia { background: #fff7ed; border-color: #fdba74; }
 .pv.alergia small { color: var(--vermelho); font-weight: 700; }
+
+.faixa-atualizacao { background: #fff7ed; border-bottom: 1px solid #fed7aa; color: #9a3412; padding: 8px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-weight: 600; }

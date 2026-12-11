@@ -14,7 +14,7 @@ const MENU = [
   { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
   { titulo: 'Estoque', area: 'estoque', itens: ['produtos', 'movimentos'] },
   { titulo: 'Recursos Humanos', area: 'rh', itens: ['funcionarios', 'presencasFunc', 'ausencias', 'salarios'] },
-  { titulo: 'Administrador', area: 'admin', itens: ['utilizadores', 'configuracoes', 'backup'] }
+  { titulo: 'Administrador', area: 'admin', itens: ['utilizadores', 'configuracoes', 'atualizacoes', 'backup'] }
 ];
 
 const MODULOS = { administracao: 'Administração', tesouraria: 'Tesouraria', estoque: 'Estoque', rh: 'Recursos Humanos', cantina: 'Cantina', admin: 'Administrador' };
@@ -64,6 +64,13 @@ const App = {
     const u = id && DB.get('users', id); if (u && u.ativo && this.podeEntrar(u)) this.user = u;
     if (!this.iniciado) {
       window.addEventListener('hashchange', () => this.render());
+      // outro programa aberto neste PC gravou: recarrega os dados para não escrever por cima
+      window.addEventListener('storage', e => {
+        if (e.key !== DB.KEY || !e.newValue) return;
+        try { DB.data = JSON.parse(e.newValue); DB.normalizar(); } catch (x) { return; }
+        if (this.user) { const u = DB.get('users', this.user.id); if (u) this.user = u; }
+        this.atualizarSeLivre();
+      });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') UI.fechar(); });
       window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.instalarEvento = e; this.render(); });
       this.registarServiceWorker();
@@ -71,6 +78,12 @@ const App = {
       this.iniciado = true;
     }
     document.title = DB.data.config.nome + (this.modulo ? ' — ' + MODULOS[this.modulo] : ' — Gestão');
+    // depois de uma atualização: avisa uma vez
+    try {
+      const vista = localStorage.getItem('creche_versao_vista');
+      if (vista && vista !== VERSAO_APP) setTimeout(() => UI.toast('Programa atualizado para a versão ' + VERSAO_APP + '.'), 600);
+      localStorage.setItem('creche_versao_vista', VERSAO_APP);
+    } catch (e) { }
     this.render();
   },
 
@@ -177,6 +190,7 @@ const App = {
         <div class="topo-titulo">${p.icone} ${UI.esc(p.titulo)}</div>
         <div class="topo-user"><span id="estado-nuvem"></span>${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
           <button class="btn peq" onclick="Admin.minhaSenha()">Senha</button><button class="btn peq" onclick="App.sair()">Sair</button></div></header>
+        ${Atualizacao.precisa() ? `<div class="faixa-atualizacao">🔄 Há uma atualização do programa (versão ${UI.esc(DB.data.config.versaoPedida)}). <button class="btn peq" onclick="Atualizacao.aplicarAqui()">Atualizar agora</button></div>` : ''}
         <main id="conteudo"></main></div></div>`;
     p.render(document.getElementById('conteudo'));
     Nuvem.mostrarEstado();

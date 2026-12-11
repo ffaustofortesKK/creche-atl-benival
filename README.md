@@ -95,6 +95,12 @@ git push -u origin main
 
 Para ter o sistema online: no repositório, vá a **Settings → Pages**, escolha a branch `main` e a pasta `/ (root)`. O site fica em `https://SEU-UTILIZADOR.github.io/gestao-creche/`.
 
+## Atualizações do programa
+
+- *Administrador → Atualizações* mostra a versão instalada e a mais recente no GitHub. **Atualizar todos os programas** faz aparecer em todos os programas o aviso "Há uma atualização" (outros módulos do PC, outros PCs e telemóvel, com a ligação online).
+- **PCs instalados:** os atalhos verificam o GitHub ao abrir e instalam a versão nova sozinhos (precisa de internet). Os dados (pasta `dados`) nunca são tocados. Também há *Menu Iniciar → Creche e ATL Benival → Atualizar*. Quem instalou antes desta versão tem de correr o `instalar.bat` novo uma vez.
+- **Para quem altera o código:** ao publicar uma alteração, aumente o número em `js/versao.js` **e** em `versao.json` (formato `ANO.MÊS.DIA.N`) e escreva as novidades em `versao.json`.
+
 ## Estrutura do código
 
 ```

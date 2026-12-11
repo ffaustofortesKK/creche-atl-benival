@@ -21,4 +21,9 @@ Para todos os computadores, telemoveis e a app dos pais verem os mesmos
 dados, ligue a "Ligacao online" (guia LIGACAO-ONLINE.md no GitHub).
 Faca copias de seguranca: modulo Administrador > Copia de seguranca.
 
+ATUALIZACOES
+Os atalhos instalam sozinhos a versao nova do programa ao abrir (precisa de
+internet). Tambem pode usar: Menu Iniciar > Creche e ATL Benival > Atualizar.
+Os dados nunca sao apagados numa atualizacao.
+
 Para desinstalar: Menu Iniciar > Creche e ATL Benival > Desinstalar.

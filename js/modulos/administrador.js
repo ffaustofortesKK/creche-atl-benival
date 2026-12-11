@@ -190,3 +190,64 @@ Pages.painel = { titulo: 'Painel', icone: '🏠', area: 'geral', render: el => A
 Pages.utilizadores = { titulo: 'Utilizadores', icone: '🔑', area: 'admin', render: el => Admin.renderUtilizadores(el) };
 Pages.configuracoes = { titulo: 'Configurações', icone: '⚙️', area: 'admin', render: el => Admin.renderConfig(el) };
 Pages.backup = { titulo: 'Cópia de segurança', icone: '💾', area: 'admin', render: el => Admin.renderBackup(el) };
+
+/* =========================================================
+   ATUALIZAÇÕES DO PROGRAMA
+   O Administrador confirma a versão nova; todos os programas (outros
+   módulos, outros PCs ligados online, telemóvel) passam a mostrar o aviso.
+   - Programas abertos pela internet (GitHub Pages / telemóvel): recarregam.
+   - PCs instalados: o atalho descarrega a versão nova do GitHub ao abrir.
+   ========================================================= */
+const Atualizacao = {
+  remota: null, erro: '',
+  num(v) { return String(v || '0').split('.').map(x => String(Number(x) || 0).padStart(6, '0')).join('.'); },
+  maior(a, b) { return this.num(a) > this.num(b); },
+  local() { return /^file:/.test(location.protocol); },
+  precisa() { const p = DB.data && DB.data.config.versaoPedida; return !!p && this.maior(p, VERSAO_APP); },
+  async verificar() {
+    this.erro = '';
+    try {
+      const r = await fetch(FONTE_ATUALIZACAO + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('Erro ' + r.status);
+      this.remota = await r.json();
+    } catch (e) { this.remota = null; this.erro = 'Não foi possível consultar o GitHub (sem internet ou bloqueado).'; }
+    App.render();
+  },
+  render(el) {
+    const r = this.remota, cfg = DB.data.config, nova = r && this.maior(r.versao, VERSAO_APP), pedida = cfg.versaoPedida;
+    el.innerHTML = UI.cabecalho('Atualizações do programa', 'Atualize todos os programas da creche (módulos, cantina, telemóvel) para a versão mais recente',
+      `<button class="btn" onclick="Atualizacao.verificar()">Procurar atualizações</button>`) +
+      `<div class="kpis">${UI.cartao('Versão deste programa', UI.esc(VERSAO_APP), this.local() ? 'instalado neste PC' : 'aberto pela internet')}
+        ${UI.cartao('Versão mais recente', r ? UI.esc(r.versao) : '—', r ? 'publicada em ' + UI.data(r.data) : (this.erro || 'carregue em "Procurar atualizações"'), nova ? 'amarelo' : r ? 'verde' : '')}
+        ${UI.cartao('Versão pedida a todos', pedida ? UI.esc(pedida) : '—', pedida ? 'os programas mais antigos mostram o aviso' : '', 'azul')}</div>` +
+      (r ? `<section class="cartao"><h3>${nova ? '🆕 Há uma versão nova' : '✔ Este programa está atualizado'}</h3>
+          ${r.notas && r.notas.length ? `<ul class="lista-simples">${r.notas.map(n => `<li>${UI.esc(n)}</li>`).join('')}</ul>` : ''}
+          <div class="acoes" style="margin-top:12px">${this.maior(r.versao, pedida || '0') ? `<button class="btn prim" onclick="Atualizacao.pedirATodos()">Atualizar todos os programas para a versão ${UI.esc(r.versao)}</button>` : '<span class="suave">Todos os programas já foram avisados desta versão.</span>'}</div></section>` : '') +
+      `<section class="cartao" style="margin-top:16px"><h3>Como funciona</h3><ol class="lista-simples">
+        <li>Quando carrega em <strong>Atualizar todos os programas</strong>, todos os programas da creche mostram o aviso "Há uma atualização": os outros módulos deste PC, os outros PCs e o telemóvel, se a ligação online estiver ativa.</li>
+        <li>Nos <strong>PCs instalados</strong>, basta fechar o programa e voltar a abri-lo pelo atalho. O atalho descarrega a versão nova do GitHub (precisa de internet) e os dados não são tocados. Também pode usar <em>Menu Iniciar → Creche e ATL Benival → Atualizar</em>.</li>
+        <li>No <strong>telemóvel</strong> e nos programas abertos pela internet, o botão "Atualizar agora" recarrega a versão nova.</li></ol>
+        <p class="nota">Os PCs instalados antes desta versão precisam de correr o instalador novo uma vez (o instalar.bat do ZIP mais recente). Os dados mantêm-se.</p></section>`;
+  },
+  pedirATodos() {
+    const v = this.remota.versao;
+    UI.confirmar(`Pedir a todos os programas que atualizem para a versão ${v}?`, () => {
+      DB.data.config.versaoPedida = v; DB.save();
+      UI.toast('Pedido enviado. Os programas vão mostrar o aviso.');
+      if (this.maior(v, VERSAO_APP)) this.aplicarAqui(); else App.render();
+    }, 'Atualizar todos');
+  },
+  async aplicarAqui() {
+    if (this.local()) {
+      UI.modal('Atualizar este programa', `<p>Feche este programa e abra-o de novo pelo atalho no Ambiente de Trabalho. A versão nova é descarregada e instalada ao abrir (precisa de internet). Os dados não são apagados.</p>`,
+        { rodape: `<button type="button" class="btn prim" onclick="window.close()">Fechar o programa</button>` });
+      return;
+    }
+    try {
+      if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); }
+      if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+    } catch (e) { }
+    location.reload();
+  }
+};
+Pages.atualizacoes = { titulo: 'Atualizações', icone: '🔄', area: 'admin', render: el => { Atualizacao.render(el); if (!Atualizacao.remota && !Atualizacao.erro && !Atualizacao._pedido) { Atualizacao._pedido = true; Atualizacao.verificar(); } } };

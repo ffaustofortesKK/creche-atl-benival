@@ -55,24 +55,27 @@ Write-Host ''
 Write-Host "A copiar o sistema para $destino ..."
 New-Item -ItemType Directory -Force -Path $destino | Out-Null
 New-Item -ItemType Directory -Force -Path $perfil  | Out-Null
-Copy-Item -Path (Join-Path $origem '*') -Destination $destino -Recurse -Force
-Copy-Item -Path (Join-Path $PSScriptRoot 'desinstalar.ps1') -Destination $destino -Force
+& robocopy.exe $origem $destino /E /R:1 /W:1 /XD dados /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { Write-Host "Erro ao copiar os ficheiros (código $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
+foreach ($s in 'desinstalar.ps1', 'iniciar.ps1') { Copy-Item -Path (Join-Path $PSScriptRoot $s) -Destination $destino -Force }
+# configuração deste PC (navegador e pasta de dados), usada pelo iniciar.ps1
+@{ navegador = $navegador; perfil = $perfil } | ConvertTo-Json | Set-Content -Path (Join-Path $destino 'config-local.json') -Encoding UTF8
 
 # 4) Criar atalhos
 $ambiente = [Environment]::GetFolderPath('Desktop')
 $menu     = Join-Path ([Environment]::GetFolderPath('Programs')) 'Creche e ATL Benival'
 New-Item -ItemType Directory -Force -Path $menu | Out-Null
 $shell = New-Object -ComObject WScript.Shell
+$ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$iniciar = Join-Path $destino 'iniciar.ps1'
 
 foreach ($k in $escolha) {
     $m = $modulos[$k]
-    $partes = $m.ficheiro -split '\?', 2
-    $url = ([System.Uri](Join-Path $destino $partes[0])).AbsoluteUri
-    if ($partes.Count -gt 1) { $url = "${url}?$($partes[1])" }
     foreach ($pasta in @($ambiente, $menu)) {
         $lnk = $shell.CreateShortcut((Join-Path $pasta ("Creche e ATL Benival - {0}.lnk" -f $m.nome)))
-        $lnk.TargetPath       = $navegador
-        $lnk.Arguments        = "--app=`"$url`" --user-data-dir=`"$perfil`" --no-first-run --no-default-browser-check"
+        # o atalho passa pelo iniciar.ps1, que instala as atualizações antes de abrir
+        $lnk.TargetPath       = $ps
+        $lnk.Arguments        = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$iniciar`" -Modulo $($m.id)"
         $lnk.WorkingDirectory = $destino
         $lnk.IconLocation     = (Join-Path $destino ("icons\{0}.ico" -f $m.id))
         $lnk.Description      = "Creche e ATL - Benival — $($m.nome)"
@@ -80,6 +83,13 @@ foreach ($k in $escolha) {
     }
     Write-Host ("   [OK] Atalho criado: Creche e ATL Benival - {0}" -f $m.nome) -ForegroundColor Green
 }
+
+# Atalho para atualizar (só no Menu Iniciar)
+$atu = $shell.CreateShortcut((Join-Path $menu 'Atualizar Creche e ATL Benival.lnk'))
+$atu.TargetPath = $ps
+$atu.Arguments  = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$iniciar`" -SoAtualizar"
+$atu.IconLocation = (Join-Path $destino 'icons\admin.ico')
+$atu.Save()
 
 # Atalho para desinstalar (só no Menu Iniciar)
 $des = $shell.CreateShortcut((Join-Path $menu 'Desinstalar Creche e ATL Benival.lnk'))
