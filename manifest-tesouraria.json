@@ -1,0 +1,30 @@
+{
+  "id": "atl-benival-tesouraria",
+  "name": "Creche e ATL - Benival — Tesouraria",
+  "short_name": "Benival Tesouraria",
+  "lang": "pt",
+  "start_url": "./tesouraria.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f2e2b",
+  "icons": [
+    {
+      "src": "icons/tesouraria-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/tesouraria-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/tesouraria-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Propinas, faturas, caixa, despesas e contabilidade."
+}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f2e2b">
+  <title>Creche e ATL - Benival — Tesouraria</title>
+  <meta name="claude:search" content="Sistema de gestão da Creche e ATL - Benival em português com login por perfis. Regista crianças, encarregados, seguro, entradas e saídas, transporte e reclamações; cobra propinas com alertas de atraso e fatura-recibo automática; controla estoque de produtos e recursos humanos dos funcionários. Painel com barra lateral verde-escura, tabelas e janelas de formulário.">
+
+  <link rel="manifest" href="manifest-tesouraria.json">
+  <link rel="icon" href="icons/tesouraria-192.png">
+  <link rel="apple-touch-icon" href="icons/tesouraria-apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Benival Tesouraria">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <!-- App Tesouraria (telemóvel/PC). -->
+  <script>window.CRECHE_MODULO = 'tesouraria';</script>
+  <!-- Base -->
+  <script src="js/versao.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/exportar.js"></script>
+  <script src="js/sha256.js"></script>
+  <script src="js/alergias.js"></script>
+  <script src="js/pais-dados.js"></script>
+  <script src="js/vendor/qrcode.js"></script>
+  <script src="js/nuvem.js"></script>
+  <!-- Módulos -->
+  <script src="js/modulos/administracao.js"></script>
+  <script src="js/modulos/viaturas.js"></script>
+  <script src="js/modulos/tesouraria.js"></script>
+  <script src="js/modulos/caixa.js"></script>
+  <script src="js/modulos/contabilidade.js"></script>
+  <script src="js/modulos/estoque.js"></script>
+  <script src="js/modulos/rh.js"></script>
+  <script src="js/modulos/cartao.js"></script>
+  <script src="js/modulos/cantina.js"></script>
+  <script src="js/modulos/pais-escola.js"></script>
+  <script src="js/modulos/site.js"></script>
+  <script src="js/modulos/administrador.js"></script>
+  <!-- Arranque -->
+  <script src="js/app.js"></script>
+</body>
+</html>
