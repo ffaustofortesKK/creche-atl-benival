@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.11.14",
+  "versao": "2026.12.11.15",
   "data": "2026-12-11",
   "notas": [
+    "Cantina: categorias na altura da venda (Ementa, Bebidas, Refeições, Sobremesas…). RH: férias na ficha do colaborador (dias por ano, transitados, férias marcadas e saldo)",
     "App \"Benival — Todas as apps\": instala-se uma vez no telemóvel e abre todas as outras (botão ⬅ Apps para voltar)",
     "O módulo \"Estoque\" passa a chamar-se \"Armazém\"",
     "Ícones novos e diferentes para cada app; página instalar.html para instalar todas no telemóvel",

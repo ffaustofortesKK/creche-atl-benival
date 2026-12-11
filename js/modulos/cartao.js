@@ -175,6 +175,24 @@ const Cartao = {
   produtosVenda() { return [...this.ementaHoje(), ...DB.list('produtos').filter(p => p.venda && Number(p.precoVenda) > 0).sort((a, b) => (a.categoria + a.nome).localeCompare(b.categoria + b.nome))]; },
   semStock(p) { return p.controlaStock !== false && !p.ementa && Number(p.quantidade) <= 0; },
   limiteStock(p) { return p.controlaStock === false || p.ementa ? Infinity : Number(p.quantidade); },
+  /* Categorias na venda: separadores (Ementa de hoje, Bebidas, Refeições, Sobremesas…) */
+  catVenda: '',
+  iconeCat(c) { const n = (c || '').toLowerCase(); return n.includes('ementa') ? '🍽' : n.includes('bebida') ? '🥤' : n.includes('refei') ? '🍲' : n.includes('sobremesa') ? '🍰' : n.includes('lanche') || n.includes('snack') ? '🥪' : n.includes('fruta') ? '🍎' : n.includes('doce') ? '🍬' : n.includes('papel') || n.includes('material') ? '✏️' : '🛒'; },
+  categoriasVenda(prods) { return [...new Set(prods.map(p => p.categoria || 'Outros'))]; },
+  abasCategorias(prods) {
+    const cats = this.categoriasVenda(prods);
+    if (this.catVenda && !cats.includes(this.catVenda)) this.catVenda = '';
+    if (cats.length < 2) return '';
+    this._cats = ['', ...cats];
+    const b = (i, t, n) => `<button type="button" class="pv-aba ${this.catVenda === this._cats[i] ? 'ativa' : ''}" onclick="Cartao.catVenda=Cartao._cats[${i}];App.render()">${t} <small>${n}</small></button>`;
+    return `<div class="pv-abas">${b(0, '📋 Todos', prods.length)}${cats.map((c, i) => b(i + 1, this.iconeCat(c) + ' ' + UI.esc(c), prods.filter(p => (p.categoria || 'Outros') === c).length)).join('')}</div>`;
+  },
+  porCategoria(prods) {
+    if (this.catVenda) return prods.filter(p => (p.categoria || 'Outros') === this.catVenda);
+    const cats = this.categoriasVenda(prods);
+    if (cats.length < 2) return prods;
+    return cats.flatMap(c => [{ _titulo: c }, ...prods.filter(p => (p.categoria || 'Outros') === c)]);
+  },
   item(id) { return this.produtosVenda().find(p => p.id === id) || DB.get('produtos', id); },
   renderVenda(el) {
     const c = this.vendaCrianca && DB.get('criancas', this.vendaCrianca);
@@ -191,12 +209,14 @@ const Cartao = {
             ${c.saude?.alergias ? `<span class="badge vermelho">Alergia: ${UI.esc(c.saude.alergias)}</span>` : ''}</div>
             <div class="venda-saldo"><small>Saldo</small><strong class="${saldo <= 0 ? 'txt-vermelho' : ''}">${UI.money(saldo)}</strong>${lim ? `<small>Limite diário ${UI.money(lim)} · gasto hoje ${UI.money(gasto)}</small>` : ''}</div>
             <button class="btn peq" onclick="Cartao.vendaCrianca=null;Cartao.carrinho={};App.render()">Trocar aluno</button></div>
-          <div class="produtos-venda">${prods.map(p => {
+          ${this.abasCategorias(prods)}
+          <div class="produtos-venda">${this.porCategoria(prods).map(p => {
+            if (p._titulo) return `<h4 class="pv-cat">${this.iconeCat(p._titulo)} ${UI.esc(p._titulo)}</h4>`;
             const bloq = pr.bloqueados.includes(p.id), sem = this.semStock(p), alg = Alergias.conflito(c.saude?.alergias, p);
             return `<button type="button" class="pv ${bloq ? 'bloqueado' : ''} ${alg.length ? 'alergia' : ''}" ${sem ? 'disabled' : ''} onclick="Cartao.adicionar('${p.id}')">
               <strong>${UI.esc(p.nome)}</strong><span>${UI.money(p.precoVenda)}</span><small>${alg.length ? '⚠ Alergia: ' + UI.esc(alg.join(', ')) : bloq ? '⛔ Bloqueado pelos pais' : sem ? 'Esgotado' : p.ementa ? '🍽 Ementa de hoje' : p.controlaStock === false ? UI.esc(p.categoria || '') : `${UI.esc(p.quantidade)} ${UI.esc(p.unidade || '')}`}</small></button>`;
           }).join('') || '<div class="vazio">Não há nada à venda. Crie a ementa de hoje (Cantina → Ementa) ou, em Armazém → Produtos, marque produtos como "Vende-se aos alunos".</div>'}</div></div>
-        <div class="carrinho"><h3>Compra</h3>${itens.length ? itens.map(x => `<div class="cr-linha"><span>${UI.esc(x.p.nome)}</span>
+        <div class="carrinho"><h3>Compra</h3>${itens.length ? itens.map(x => `<div class="cr-linha"><span>${UI.esc(x.p.nome)}<small class="cr-cat">${UI.esc(x.p.categoria || '')}</small></span>
             <div class="cr-qtd"><button type="button" class="btn peq" onclick="Cartao.mudarQtd('${x.p.id}',-1)">−</button><b>${x.q}</b><button type="button" class="btn peq" onclick="Cartao.mudarQtd('${x.p.id}',1)">+</button></div>
             <strong>${UI.money(x.q * x.p.precoVenda)}</strong></div>`).join('') : '<p class="suave">Toque nos produtos para adicionar.</p>'}
           <div class="cr-total">Total <strong>${UI.money(total)}</strong></div>

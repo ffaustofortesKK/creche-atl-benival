@@ -247,6 +247,13 @@ legend { font-weight: 600; padding: 0 6px; color: var(--prim-esc); }
 .venda-aluno { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 12px; flex-wrap: wrap; }
 .venda-aluno > div:nth-child(2) { display: grid; gap: 2px; flex: 1; }
 .venda-saldo { display: grid; text-align: right; } .venda-saldo strong { font-size: 22px; }
+.pv-abas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.pv-aba { border: 2px solid #d5e2df; background: #fff; color: #17302c; border-radius: 999px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
+.pv-aba small { background: #eef3f2; border-radius: 999px; padding: 1px 8px; margin-left: 4px; font-weight: 700; }
+.pv-aba.ativa { background: #0f2e2b; border-color: #0f2e2b; color: #fff; }
+.pv-aba.ativa small { background: rgba(255,255,255,.18); }
+.pv-cat { grid-column: 1 / -1; margin: 8px 0 0; font-size: 1rem; color: #0f2e2b; border-bottom: 2px solid #e3ecea; padding-bottom: 4px; }
+.cr-cat { display: block; font-size: .75rem; color: #6b7f7b; }
 .produtos-venda { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .pv { display: grid; gap: 4px; text-align: left; padding: 14px; border: 1px solid var(--borda); background: #fff; border-radius: 12px; cursor: pointer; font: inherit; min-height: 92px; }
 .pv:hover { border-color: var(--prim); background: var(--prim-claro); }

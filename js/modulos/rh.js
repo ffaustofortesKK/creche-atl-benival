@@ -19,6 +19,21 @@ const RH = {
     return null;
   },
   alertasContrato() { return DB.list('funcionarios').filter(f => f.ativo && this.estadoContrato(f)); },
+  /* Férias: direito anual na ficha, dias gozados no ano (ausências do tipo Férias) e saldo. */
+  feriasResumo(x, ano) {
+    ano = ano || Util.hoje().slice(0, 4);
+    const direito = Number(x.diasFerias != null && x.diasFerias !== '' ? x.diasFerias : 22) + Number(x.feriasTransitadas || 0);
+    const h = Util.hoje(), fer = DB.list('ausencias').filter(a => a.funcionarioId === x.id && a.tipo === 'Férias' && (a.inicio || '').startsWith(ano));
+    const usadas = fer.reduce((t, a) => t + Number(a.dias || 0), 0);
+    const gozadas = fer.reduce((t, a) => t + (a.fim <= h ? Number(a.dias || 0) : a.inicio > h ? 0 : Util.diffDias(a.inicio, h) + 1), 0);
+    const emFerias = DB.list('ausencias').some(a => a.funcionarioId === x.id && a.tipo === 'Férias' && a.inicio <= h && a.fim >= h);
+    return { ano, direito, gozadas, marcadas: usadas - gozadas, restantes: direito - usadas, emFerias };
+  },
+  feriasCelula(x) {
+    const r = this.feriasResumo(x);
+    const proximo = x.feriasInicio && x.feriasInicio > Util.hoje() ? `<br><small>marcadas: ${UI.data(x.feriasInicio)} a ${UI.data(x.feriasFim)}</small>` : '';
+    return `${r.restantes} de ${r.direito} dias${r.emFerias ? ' ' + UI.badge('De férias', 'verde') : ''}${r.restantes < 0 ? ' ' + UI.badge('Excedido', 'vermelho') : ''}${proximo}`;
+  },
   ausentesHoje() { const h = Util.hoje(); return DB.list('ausencias').filter(a => a.inicio <= h && a.fim >= h); },
 
   /* ================= FUNCIONÁRIOS ================= */
@@ -35,11 +50,11 @@ const RH = {
       `<div class="barra"><input type="search" placeholder="Pesquisar nome ou cargo…" value="${UI.esc(f.q)}" onchange="RH.filtro.q=this.value;App.render()">
         <select onchange="RH.filtro.dep=this.value;App.render()"><option value="">Todos os departamentos</option>${this.DEPS.map(d => `<option ${d === f.dep ? 'selected' : ''}>${d}</option>`).join('')}</select>
         <select onchange="RH.filtro.estado=this.value;App.render()">${[['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']].map(([v, t]) => `<option value="${v}" ${v === f.estado ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` +
-      UI.tabela(['Nome', 'Cargo', 'Departamento', 'Contacto', 'Admissão', 'Contrato', 'Salário base', ''], l.map(x => {
+      UI.tabela(['Nome', 'Cargo', 'Departamento', 'Contacto', 'Admissão', 'Contrato', 'Férias por marcar', 'Salário base', ''], l.map(x => {
         const ec = this.estadoContrato(x);
         return [`<a class="link" onclick="RH.verFuncionario('${x.id}')"><strong>${UI.esc(x.nome)}</strong></a>${x.ativo ? '' : ' ' + UI.badge('Inativo')}`, UI.esc(x.cargo), UI.esc(x.departamento),
           UI.esc(x.telefone || ''), UI.data(x.dataAdmissao), `${UI.esc(x.contrato || '')}${x.fimContrato ? `<br><small>até ${UI.data(x.fimContrato)}</small>` : ''}${ec ? '<br>' + UI.badge(ec[0], ec[1]) : ''}`,
-          UI.money(x.salario), `<div class="acoes-linha"><button class="btn peq" onclick="RH.verFuncionario('${x.id}')">Ver</button><button class="btn peq" onclick="RH.formFuncionario('${x.id}')">Editar</button></div>`];
+          this.feriasCelula(x), UI.money(x.salario), `<div class="acoes-linha"><button class="btn peq" onclick="RH.verFuncionario('${x.id}')">Ver</button><button class="btn peq" onclick="RH.formFuncionario('${x.id}')">Editar</button></div>`];
       }), 'Nenhum funcionário encontrado.');
   },
   formFuncionario(id) {
@@ -65,27 +80,49 @@ const RH = {
         UI.campo(`Salário base (${DB.data.config.moeda})`, 'salario', x.salario, { tipo: 'number', min: 0, req: true }) +
         UI.campo(`Subsídios mensais (${DB.data.config.moeda})`, 'subsidios', x.subsidios, { tipo: 'number', min: 0, ajuda: 'Alimentação, transporte, etc.' }) +
         UI.campo('Banco', 'banco', x.banco) + UI.campo('IBAN', 'iban', x.iban)) +
+      UI.grupo('Férias',
+        UI.campo('Dias de férias por ano', 'diasFerias', x.diasFerias != null && x.diasFerias !== '' ? x.diasFerias : 22, { tipo: 'number', min: 0, req: true, ajuda: 'Direito anual do colaborador' }) +
+        UI.campo('Dias transitados do ano anterior', 'feriasTransitadas', x.feriasTransitadas || 0, { tipo: 'number', min: 0 }) +
+        UI.campo('Férias marcadas — início', 'feriasInicio', x.feriasInicio, { tipo: 'date' }) +
+        UI.campo('Férias marcadas — fim', 'feriasFim', x.feriasFim, { tipo: 'date', ajuda: 'Ao guardar, fica registado em Férias e Faltas' })) +
       UI.grupo('Outros',
         UI.campo('Observações', 'obs', x.obs, { tipo: 'textarea', largo: true }) +
         UI.campo('Funcionário ativo', 'ativo', x.ativo, { tipo: 'checkbox', largo: true }));
     UI.modal(id ? 'Editar funcionário' : 'Novo funcionário', corpo, {
-      largo: true, onSubmit: d => { if (id) DB.update('funcionarios', id, d); else DB.insert('funcionarios', d); UI.toast('Funcionário guardado.'); App.render(); }
+      largo: true, onSubmit: d => {
+        if ((d.feriasInicio && !d.feriasFim) || (!d.feriasInicio && d.feriasFim)) { UI.toast('Indique o início e o fim das férias.', 'erro'); return false; }
+        if (d.feriasInicio && d.feriasFim < d.feriasInicio) { UI.toast('O fim das férias é anterior ao início.', 'erro'); return false; }
+        const f = id ? DB.update('funcionarios', id, d) : DB.insert('funcionarios', d);
+        const fid = id || (f && f.id);
+        if (fid) this.sincronizarFerias(fid);
+        UI.toast('Funcionário guardado.'); App.render();
+      }
     });
   },
   verFuncionario(id) {
     const x = DB.get('funcionarios', id), ec = this.estadoContrato(x);
     const linha = (k, v) => v ? `<div><span>${UI.esc(k)}</span><strong>${UI.esc(v)}</strong></div>` : '';
     const aus = DB.list('ausencias').filter(a => a.funcionarioId === id).sort((a, b) => b.inicio.localeCompare(a.inicio));
-    const ano = Util.hoje().slice(0, 4), feriasAno = aus.filter(a => a.tipo === 'Férias' && a.inicio.startsWith(ano)).reduce((s, a) => s + a.dias, 0);
+    const fr = this.feriasResumo(x), ano = fr.ano;
     UI.modal('Ficha do funcionário', `<div class="ficha-topo"><div class="avatar">${UI.esc(x.nome.charAt(0))}</div><div><h2>${UI.esc(x.nome)}</h2>
         <p>${UI.esc(x.cargo)} · ${UI.esc(x.departamento)} · desde ${UI.data(x.dataAdmissao)}</p><p>${x.ativo ? UI.badge('Ativo', 'verde') : UI.badge('Inativo')} ${ec ? UI.badge(ec[0], ec[1]) : ''}</p></div></div>
       <div class="ficha-colunas">
         <div class="ficha-bloco"><h4>Dados pessoais</h4><div class="ficha">${linha('BI', x.bi)}${linha('NIF', x.nif)}${linha('Nascimento', UI.data(x.dataNasc))}${linha('Telefone', x.telefone)}${linha('E-mail', x.email)}${linha('Morada', x.morada)}${linha('Emergência', x.contactoEmergencia)}${linha('Habilitações', x.habilitacoes)}</div></div>
         <div class="ficha-bloco"><h4>Contrato e remuneração</h4><div class="ficha">${linha('Contrato', x.contrato)}${linha('Fim do contrato', x.fimContrato ? UI.data(x.fimContrato) : '')}${linha('INSS', x.inss)}${linha('Salário base', UI.num(x.salario) + ' ' + DB.data.config.moeda)}${linha('Subsídios', UI.num(x.subsidios) + ' ' + DB.data.config.moeda)}${linha('Banco', x.banco)}${linha('IBAN', x.iban)}</div></div>
-        <div class="ficha-bloco"><h4>Ausências (férias gozadas em ${ano}: ${feriasAno} dias)</h4>${aus.length ? `<ul class="lista-simples">${aus.slice(0, 8).map(a => `<li>${UI.esc(a.tipo)} · ${UI.data(a.inicio)} a ${UI.data(a.fim)} (${a.dias} dias)</li>`).join('')}</ul>` : '<p class="suave">Sem registos.</p>'}</div>
+        <div class="ficha-bloco"><h4>Férias de ${ano}</h4><div class="ficha">${linha('Direito', fr.direito + ' dias' + (Number(x.feriasTransitadas) ? ` (inclui ${x.feriasTransitadas} transitados)` : ''))}${linha('Já gozadas', fr.gozadas + ' dias')}${fr.marcadas ? linha('Marcadas (ainda por gozar)', fr.marcadas + ' dias') : ''}${linha('Por marcar', fr.restantes + ' dias')}${linha('Férias marcadas', x.feriasInicio ? `${UI.data(x.feriasInicio)} a ${UI.data(x.feriasFim)}` : '')}${fr.emFerias ? '<div><span>Estado</span><strong>De férias hoje</strong></div>' : ''}</div></div>
+        <div class="ficha-bloco"><h4>Ausências</h4>${aus.length ? `<ul class="lista-simples">${aus.slice(0, 8).map(a => `<li>${UI.esc(a.tipo)} · ${UI.data(a.inicio)} a ${UI.data(a.fim)} (${a.dias} dias)</li>`).join('')}</ul>` : '<p class="suave">Sem registos.</p>'}</div>
       </div>${x.obs ? `<p class="nota">${UI.esc(x.obs)}</p>` : ''}`, {
       largo: true, rodape: `${UI.btnWa(x.telefone, '', 'WhatsApp')}<button type="button" class="btn perigo" onclick="RH.eliminar('${id}')">Eliminar</button><button type="button" class="btn" onclick="RH.formFuncionario('${id}')">Editar</button>`
     });
+  },
+  /* As férias marcadas na ficha ficam também como ausência "Férias" (presenças, salários e calendário). */
+  sincronizarFerias(fid) {
+    const x = DB.get('funcionarios', fid); if (!x) return;
+    const ligada = x.feriasAusenciaId && DB.get('ausencias', x.feriasAusenciaId);
+    if (!x.feriasInicio || !x.feriasFim) { if (ligada) DB.remove('ausencias', ligada.id); if (x.feriasAusenciaId) DB.update('funcionarios', fid, { feriasAusenciaId: '' }); return; }
+    const a = { funcionarioId: fid, tipo: 'Férias', inicio: x.feriasInicio, fim: x.feriasFim, dias: Util.diffDias(x.feriasInicio, x.feriasFim) + 1, obs: 'Marcadas na ficha do funcionário' };
+    if (ligada) DB.update('ausencias', ligada.id, a);
+    else { const n = DB.insert('ausencias', a); if (n && n.id) DB.update('funcionarios', fid, { feriasAusenciaId: n.id }); }
   },
   eliminar(id) {
     UI.confirmar('Eliminar este funcionário? Se apenas saiu da creche, prefira editar e desmarcar "Funcionário ativo".', () => { DB.remove('funcionarios', id); UI.toast('Funcionário eliminado.'); App.render(); }, 'Eliminar');
@@ -117,7 +154,9 @@ const RH = {
         if (d.fim < d.inicio) { UI.toast('A data de fim é anterior ao início.', 'erro'); return false; }
         d.dias = Util.diffDias(d.inicio, d.fim) + 1;
         if (id) DB.update('ausencias', id, d); else DB.insert('ausencias', d);
-        UI.toast('Ausência guardada.'); App.render();
+        const fu = d.tipo === 'Férias' && DB.get('funcionarios', d.funcionarioId), fr = fu && this.feriasResumo(fu, d.inicio.slice(0, 4));
+        if (fr && fr.restantes < 0) UI.toast(`Atenção: ${fu.nome} passou ${-fr.restantes} dia(s) do direito de férias de ${fr.ano}.`, 'erro');
+        else UI.toast(fr ? `Ausência guardada. Férias por gozar em ${fr.ano}: ${fr.restantes} dias.` : 'Ausência guardada.'); App.render();
       }
     });
   },
