@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f2e2b">
+  <title>Creche e ATL - Benival — Instalar as apps</title>
+  <link rel="icon" href="icons/admin-192.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f6f5; color: #17302c; }
+    header { background: linear-gradient(135deg, #0f2e2b, #1f6f63); color: #fff; padding: 22px 18px 26px; text-align: center; }
+    header h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    header p { margin: 0; opacity: .85; font-size: .95rem; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    .ajuda { background: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); font-size: .95rem; line-height: 1.45; }
+    .ajuda b { color: #0f2e2b; }
+    .ajuda ol { margin: 6px 0 0; padding-left: 20px; }
+    .grelha { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .app { background: #fff; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .app img { width: 84px; height: 84px; border-radius: 20px; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+    .app h2 { margin: 10px 0 2px; font-size: 1.05rem; }
+    .app p { margin: 0 0 10px; font-size: .85rem; color: #4b625e; min-height: 2.4em; }
+    .app small { display: block; font-size: .8rem; color: #4b625e; margin-bottom: 10px; }
+    .btn { display: block; width: 100%; padding: 12px; border-radius: 12px; background: #0f2e2b; color: #fff; text-decoration: none; font-weight: 600; font-size: .95rem; }
+    .qr { display: none; margin-top: 10px; }
+    .qr svg { width: 130px; height: 130px; }
+    body.pc .qr { display: block; }
+    footer { text-align: center; font-size: .8rem; color: #6b7f7b; padding: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🧸 Creche e ATL - Benival</h1>
+    <p>Instalar as aplicações no telemóvel</p>
+  </header>
+  <main>
+    <div class="ajuda" id="ajuda"></div>
+    <div class="grelha" id="grelha"></div>
+  </main>
+  <footer>Cada pessoa entra só com o seu utilizador e senha. O Administrador entra em todas.</footer>
+
+  <script src="js/vendor/qrcode.js"></script>
+  <script>
+    const APPS = [
+      ['admin.html', 'admin', 'Administrador', 'Vê e gere tudo: todos os módulos, utilizadores e configurações.', 'admin'],
+      ['secretaria.html', 'administracao', 'Secretaria', 'Crianças, presenças, cartões, transporte, eventos e app dos pais.', 'administracao'],
+      ['tesouraria.html', 'tesouraria', 'Tesouraria', 'Propinas, faturas, caixa, despesas e contabilidade.', 'tesouraria'],
+      ['cantina.html', 'cantina', 'Cantina', 'Venda com o cartão do aluno, ementa e produtos.', 'cantina'],
+      ['rh.html', 'rh', 'Recursos Humanos', 'Funcionários, presenças, faltas, férias e salários.', 'rh'],
+      ['estoque.html', 'estoque', 'Estoque', 'Produtos, entradas e saídas de estoque.', 'estoque'],
+      ['pais.html', 'pais', 'App dos pais', 'Para os encarregados: entram com o telefone e o PIN.', 'telefone + PIN']
+    ];
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+    const android = /Android/i.test(ua);
+    if (!ios && !android) document.body.classList.add('pc');
+
+    const ajuda = document.getElementById('ajuda');
+    if (ios) ajuda.innerHTML = '<b>iPhone:</b> abra esta página no <b>Safari</b>. Para cada app:<ol><li>Toque em <b>Abrir</b>.</li><li>Toque em <b>Partilhar</b> (quadrado com seta para cima).</li><li>Escolha <b>Adicionar ao ecrã principal</b> → <b>Adicionar</b>.</li><li>Volte a esta página e repita para a app seguinte.</li></ol>';
+    else if (android) ajuda.innerHTML = '<b>Android:</b> abra esta página no <b>Chrome</b>. Para cada app:<ol><li>Toque em <b>Abrir</b>.</li><li>Toque no menu <b>⋮</b> (canto de cima) → <b>Instalar app</b> (ou <b>Adicionar ao ecrã principal</b>).</li><li>Volte a esta página e repita para a app seguinte.</li></ol>';
+    else ajuda.innerHTML = '<b>Está num computador.</b> Aponte a câmara do telemóvel para o código QR da app que quer instalar. No telemóvel, abra o link e escolha <b>Instalar app</b> (Android, menu ⋮) ou <b>Partilhar → Adicionar ao ecrã principal</b> (iPhone, Safari).';
+
+    const base = location.href.replace(/[^/]*([?#].*)?$/, '');
+    document.getElementById('grelha').innerHTML = APPS.map(([pag, ic, nome, desc, user]) => `
+      <div class="app">
+        <img src="icons/${ic}-192.png" alt="">
+        <h2>${nome}</h2>
+        <p>${desc}</p>
+        <small>Entrar com: <b>${user}</b></small>
+        <a class="btn" href="${pag}">Abrir ${nome}</a>
+        <div class="qr">${window.QR ? QR.svg(base + pag, 130, 'M') : ''}</div>
+      </div>`).join('');
+  </script>
+</body>
+</html>
