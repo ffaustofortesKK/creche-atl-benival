@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.12.3",
+  "versao": "2026.12.12.4",
   "data": "2026-12-11",
   "notas": [
+    "RH: cargo escolhido numa lista (Professor, Motorista, Auxiliar de limpeza…) com o departamento preenchido sozinho",
     "Painel do Administrador: quadro \"Atualização do sistema\" com botão para atualizar todos os programas",
     "Administrador: botão \"🔄 Atualizar sistema\" sempre visível no topo, que avisa quando há versão nova e atualiza todos os programas",
     "Tesouraria: multa por atraso nas propinas (pagamento do dia 1 ao dia 10) e nova página Previsões e balanço",

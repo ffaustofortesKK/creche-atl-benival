@@ -4,6 +4,30 @@
    ========================================================= */
 
 const RH = {
+  // Cargos pré-definidos (o departamento preenche-se sozinho); "Outro" permite escrever um cargo diferente
+  CARGOS: [
+    ['Direção', ['Diretor(a) Geral', 'Diretor(a) Pedagógico(a)', 'Subdiretor(a)', 'Coordenador(a) de classe / ciclo']],
+    ['Pedagógico', ['Professor(a)', 'Educador(a) de infância', 'Professor(a) auxiliar', 'Auxiliar de ação educativa', 'Bibliotecário(a)', 'Psicólogo(a)']],
+    ['Secretaria', ['Secretário(a)', 'Rececionista']],
+    ['Administração', ['Administrativo(a)', 'Tesoureiro(a)', 'Contabilista', 'Técnico(a) de RH', 'Informático(a)']],
+    ['Cozinha', ['Cozinheiro(a)', 'Ajudante de cozinha', 'Responsável da cantina']],
+    ['Limpeza', ['Auxiliar de limpeza', 'Jardineiro(a)', 'Técnico(a) de manutenção']],
+    ['Transporte', ['Motorista', 'Vigilante de transporte']],
+    ['Segurança', ['Segurança', 'Porteiro(a)']],
+    ['Saúde', ['Enfermeiro(a)']]
+  ],
+  depDoCargo(c) { const g = this.CARGOS.find(([, l]) => l.includes(c)); return g ? g[0] : ''; },
+  campoCargo(atual) {
+    const todos = this.CARGOS.flatMap(([, l]) => l), outro = atual && !todos.includes(atual);
+    const ops = this.CARGOS.map(([g, l]) => `<optgroup label="${UI.esc(g)}">${l.map(c => `<option ${c === atual ? 'selected' : ''}>${UI.esc(c)}</option>`).join('')}</optgroup>`).join('');
+    return `<div class="campo"><label for="f_cargo">Cargo / função *</label><select id="f_cargo" name="cargo" required onchange="RH.mudouCargo(this)"><option value="">— Escolha o cargo —</option>${ops}<option value="Outro" ${outro ? 'selected' : ''}>Outro (escrever)…</option></select>
+      <input name="_cargoOutro" placeholder="Escreva o cargo" value="${outro ? UI.esc(atual) : ''}" style="margin-top:6px;${outro ? '' : 'display:none'}"></div>`;
+  },
+  mudouCargo(sel) {
+    const f = sel.form, o = f.elements._cargoOutro, dep = this.depDoCargo(sel.value);
+    o.style.display = sel.value === 'Outro' ? '' : 'none'; if (sel.value === 'Outro') o.focus();
+    if (dep && f.elements.departamento) f.elements.departamento.value = dep;
+  },
   DEPS: ['Direção', 'Pedagógico', 'Secretaria', 'Administração', 'Cozinha', 'Limpeza', 'Transporte', 'Segurança', 'Saúde'],
   CONTRATOS: ['Efetivo', 'Prazo determinado', 'Estágio', 'Prestação de serviços'],
   TIPOS_AUS: ['Férias', 'Falta justificada', 'Falta injustificada', 'Baixa médica', 'Licença de maternidade', 'Licença de paternidade', 'Formação', 'Outro'],
@@ -70,7 +94,7 @@ const RH = {
         UI.campo('Contacto de emergência', 'contactoEmergencia', x.contactoEmergencia, { largo: true, ph: 'Nome e telefone' }) +
         UI.campo('Habilitações literárias', 'habilitacoes', x.habilitacoes, { largo: true })) +
       UI.grupo('Contrato',
-        UI.campo('Cargo / função', 'cargo', x.cargo, { req: true }) +
+        this.campoCargo(x.cargo) +
         UI.campo('Departamento', 'departamento', x.departamento, { tipo: 'select', opcoes: this.DEPS }) +
         UI.campo('Data de admissão', 'dataAdmissao', x.dataAdmissao, { tipo: 'date', req: true }) +
         UI.campo('Tipo de contrato', 'contrato', x.contrato, { tipo: 'select', opcoes: this.CONTRATOS }) +
@@ -89,7 +113,8 @@ const RH = {
         UI.campo('Observações', 'obs', x.obs, { tipo: 'textarea', largo: true }) +
         UI.campo('Funcionário ativo', 'ativo', x.ativo, { tipo: 'checkbox', largo: true }));
     UI.modal(id ? 'Editar funcionário' : 'Novo funcionário', corpo, {
-      largo: true, onSubmit: d => {
+      largo: true, onSubmit: (d, form) => {
+        if (d.cargo === 'Outro') { d.cargo = (form.elements._cargoOutro.value || '').trim(); if (!d.cargo) { UI.toast('Escreva o cargo.', 'erro'); return false; } }
         if ((d.feriasInicio && !d.feriasFim) || (!d.feriasInicio && d.feriasFim)) { UI.toast('Indique o início e o fim das férias.', 'erro'); return false; }
         if (d.feriasInicio && d.feriasFim < d.feriasInicio) { UI.toast('O fim das férias é anterior ao início.', 'erro'); return false; }
         const f = id ? DB.update('funcionarios', id, d) : DB.insert('funcionarios', d);
