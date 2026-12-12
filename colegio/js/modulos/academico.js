@@ -503,6 +503,46 @@ const Acad = {
     });
   },
 
+  /* ================= PAINEL DA DIREÇÃO / SECRETARIA ================= */
+  aproveitamento(turma, tri) {
+    const t = this.turma(turma); if (!t) return null;
+    const esc = this.escala(t.classe), todas = DB.list('provas'), notas = DB.list('notasProvas'), ds = this.disciplinasDa(t.classe);
+    const mts = [];
+    this.alunos(turma).forEach(c => ds.forEach(d => { const r = Notas.trimestre(todas, notas, c.id, d.id, turma, tri, this.ano()); if (r.mt != null) mts.push(r.mt); }));
+    if (!mts.length) return { turma, classe: t.classe, esc, media: null, pos: null, n: 0 };
+    return { turma, classe: t.classe, esc, media: Notas.r1(Notas.media(mts)), pos: Math.round(mts.filter(v => Notas.positiva(v, esc)).length / mts.length * 100), n: mts.length };
+  },
+  painelGestao() {
+    const h = Util.hoje(), tri = this.tri(), ts = this.turmas(), cs = DB.list('criancas').filter(c => c.ativo);
+    const nivel = c => Notas.nivelDe(this.classeDe(c.turma)) || 'Sem turma';
+    const niveis = [...Notas.NIVEIS, 'Sem turma'].map(n => [n, cs.filter(c => nivel(c) === n).length]).filter(([n, v]) => v || n !== 'Sem turma');
+    const maxN = Math.max(1, ...niveis.map(x => x[1]));
+    const profs = this.professores(), comAcesso = profs.filter(p => DB.list('users').some(u => u.perfil === 'professor' && u.funcionarioId === p.id && u.ativo)).length;
+    const presentes = DB.list('presencas').filter(p => p.data === h && p.entrada).length;
+    const ps = DB.list('provas').filter(p => p.anoLetivo === this.ano());
+    const semana = ps.filter(p => p.data >= h && p.data <= Util.addDias(h, 7)).sort((a, b) => a.data.localeCompare(b.data));
+    const porLancar = ps.filter(p => this.estadoProva(p)[0].startsWith('Por lançar'));
+    const mats = cs.filter(c => (this.matricula(c.id) || {}).estado === 'Confirmada').length;
+    const aprov = ts.map(t => this.aproveitamento(t.nome, tri)).filter(Boolean);
+    const pct = (v, t) => t ? Math.round(v / t * 100) : 0;
+    const barra = (v, max, cor) => `<span class="pg-barra"><i style="width:${Math.max(2, Math.round(v / max * 100))}%;${cor ? 'background:' + cor : ''}"></i></span>`;
+    return `<div class="painel-escola"><div class="pe-brasao">🎓</div><div><small>Ano letivo</small><b>${UI.esc(this.ano())}</b></div><div><small>Trimestre</small><b>${tri}.º</b></div>
+        <div><small>Hoje</small><b>${new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</b></div>
+        <div class="pe-acoes"><a class="btn" href="#/pautas">✏️ Notas</a><a class="btn" href="#/provas">📝 Provas</a><a class="btn" href="#/boletins">📄 Boletins</a></div></div>
+      <div class="kpis">${UI.cartao('Alunos', cs.length, `${ts.length} turma(s)`)}
+        ${UI.cartao('Presentes hoje', presentes, `${pct(presentes, cs.length)}% dos alunos`, presentes ? 'verde' : '')}
+        ${UI.cartao('Professores', profs.length, `${comAcesso} com acesso à app`, comAcesso < profs.length ? 'amarelo' : '')}
+        ${UI.cartao('Provas nos próximos 7 dias', semana.length, '', 'azul')}
+        ${UI.cartao('Notas por lançar', porLancar.length, 'provas já realizadas', porLancar.length ? 'amarelo' : 'verde')}
+        ${UI.cartao('Matrículas confirmadas', `${mats} / ${cs.length}`, UI.esc(this.ano()), mats < cs.length ? 'amarelo' : 'verde')}</div>
+      <div class="painel-grid pg-academico">
+        <section class="cartao"><h3>Alunos por nível de ensino</h3>${niveis.map(([n, v]) => `<div class="pg-linha"><span>${UI.esc(n)}</span>${barra(v, maxN)}<b>${v}</b></div>`).join('')}</section>
+        <section class="cartao"><h3>Aproveitamento por turma <small>· ${tri}.º trimestre</small></h3>${aprov.some(a => a.n) ? aprov.map(a => a.n ? `<div class="pg-linha"><span>${UI.esc(a.turma)}</span>${barra(a.pos, 100, a.pos >= 50 ? '' : 'var(--vermelho)')}<b title="Média · % de notas positivas">${String(a.media).replace('.', ',')} · ${a.pos}%</b></div>` : `<div class="pg-linha suave"><span>${UI.esc(a.turma)}</span><span class="pg-sem">sem notas</span></div>`).join('') + '<p class="suave">Média das notas do trimestre e % de notas positivas.</p>' : '<p class="suave">Ainda não há notas lançadas neste trimestre.</p>'}</section>
+        <section class="cartao"><h3>Provas desta semana</h3>${semana.length ? semana.map(p => `<div class="alerta-linha"><div><b>${UI.data(p.data)}</b> · ${UI.esc(p.turma)} · ${UI.esc(this.nomeDisc(p.disciplinaId))} <small>${UI.esc(p.titulo || p.tipo)}</small></div></div>`).join('') : '<p class="suave">Nenhuma prova marcada para os próximos 7 dias.</p>'}</section>
+        <section class="cartao"><h3>Notas por lançar ${porLancar.length ? UI.badge(porLancar.length, 'amarelo') : ''}</h3>${porLancar.length ? porLancar.slice(0, 8).map(p => `<div class="alerta-linha"><div><b>${UI.esc(p.turma)}</b> · ${UI.esc(this.nomeDisc(p.disciplinaId))} <small>${UI.esc(this.nomeFunc(p.funcionarioId || this.profDe(p.turma, p.disciplinaId)))} · ${UI.data(p.data)}</small></div><button class="btn peq" onclick="Acad.abrirPauta('${p.turma}','${p.disciplinaId}',${p.trimestre})">Ver</button></div>`).join('') : '<p class="suave">✔ Todas as provas realizadas têm notas.</p>'}</section>
+      </div>`;
+  },
+
   /* ================= PAINEL DO PROFESSOR ================= */
   painelProfessor() {
     const at = this.atrib(), turmas = [...new Set(at.map(a => a.turma))], h = Util.hoje();

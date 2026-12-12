@@ -386,3 +386,20 @@ pre.codigo { background: #1e2a5a; color: #ccfbf1; padding: 12px; border-radius: 
 .chip a { color: var(--vermelho); text-decoration: none; margin-left: 4px; }
 .boletim .tabela td, .boletim .tabela th { text-align: center; } .boletim .tabela td:first-child { text-align: left; }
 .assinaturas { display: flex; justify-content: space-between; margin-top: 48px; } .assinaturas span { border-top: 1px solid #999; padding-top: 6px; min-width: 40%; text-align: center; }
+
+/* ---------- Painel do colégio ---------- */
+.painel-escola { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 30px; background: linear-gradient(120deg, #14234b, #2f3f8f); color: #fff; border-radius: 12px; padding: 18px 22px; margin-bottom: 16px; border-bottom: 4px solid #c9a227; }
+.painel-escola small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #e6cf7a; }
+.painel-escola b { font-size: 17px; }
+.pe-brasao { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; background: rgba(255,255,255,.12); border: 2px solid #c9a227; }
+.pe-acoes { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.pe-acoes .btn { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.35); }
+.pe-acoes .btn:hover { background: rgba(255,255,255,.2); }
+.pg-academico { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 16px; }
+.pg-linha { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.pg-linha b { font-variant-numeric: tabular-nums; min-width: 60px; text-align: right; }
+.pg-barra { display: block; height: 10px; background: #eef0f8; border-radius: 6px; overflow: hidden; }
+.pg-barra i { display: block; height: 100%; background: #2f3f8f; border-radius: 6px; }
+.pg-sem { color: var(--suave); font-size: 13px; grid-column: 2 / 4; }
+.pg-titulo { margin: 8px 0 10px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); }
+.cartao h3 small { font-weight: 400; color: var(--suave); }

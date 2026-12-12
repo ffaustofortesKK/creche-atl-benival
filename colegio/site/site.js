@@ -9,7 +9,7 @@
   const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const dataLonga = d => { if (!d) return ''; const [a, m, dd] = d.split('-'); return `${Number(dd)} de ${MESES_L[Number(m) - 1]} de ${a}`; };
   const urlSegura = u => /^(https:\/\/|data:image\/jpeg;base64,)/.test(String(u || '')) ? u : '';
-  const CORES = ['#ff6b6b', '#2bb3e6', '#57cc99', '#9b5de5', '#ffb020', '#f15bb5'];
+  const CORES = ['#14234b', '#14234b', '#14234b', '#14234b', '#14234b', '#14234b'];
   const ICONES = {
     brincar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="8" height="8" rx="1.5"/><rect x="13" y="11" width="8" height="8" rx="1.5"/><rect x="8" y="3" width="8" height="8" rx="1.5"/></svg>',
     musica: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
@@ -62,7 +62,7 @@
   /* ---------- Desenhar ---------- */
   let D = BASE, fotos = [], fotoAtual = 0, filtroAlbum = '';
   function waNum(n, ind) { const d = String(n || '').replace(/\D/g, ''); return d ? (d.length <= 9 ? String(ind || '244') + d : d) : ''; }
-  function mapaUrl(s, e) { return s.lat && s.lng ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((e.morada || '') + ', Zango, Luanda, Angola')}`; }
+  function mapaUrl(s, e) { return s.lat && s.lng ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((e.morada ? e.morada + ', ' : '') + 'Luanda, Angola')}`; }
 
   function desenhar() {
     const e = { ...BASE.escola, ...(D.escola || {}) }, s = D.site || {}, itens = D.itens || [];
@@ -71,11 +71,11 @@
     document.title = e.nome;
     $('titulo').textContent = e.nome; $('nome-topo').textContent = e.nome; $('nome-rodape').textContent = e.nome; $('morada-rodape').textContent = e.morada || '';
     if (s.slogan) $('slogan').textContent = s.slogan;
-    $('botoes-heroi').innerHTML = (tel ? `<a class="btn" href="tel:${esc(tel)}">${IC.tel.replace('<svg', '<svg width="20" height="20"')} Ligar ${esc(e.telefone)}</a>` : '') +
+    $('botoes-heroi').innerHTML = `<a class="btn" href="#mensagens">Pedir informações</a>` + (tel ? `<a class="btn verde" href="tel:${esc(tel)}">${IC.tel.replace('<svg', '<svg width="20" height="20"')} Ligar ${esc(e.telefone)}</a>` : '') +
       (wa ? `<a class="btn verde" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : '') +
       `<a class="btn branco" href="${esc(mapaUrl(s, e))}" target="_blank" rel="noopener">Como chegar</a>`;
     $('sobre-texto').textContent = s.sobre || `O ${e.nome} acolhe os alunos da Iniciação ao II Ciclo num ambiente seguro e exigente, com professores dedicados e acompanhamento próximo das famílias.`;
-    $('fichas').innerHTML = [['Onde', 'Zango II'], s.horario ? ['Horário', s.horario] : null, ['Contacto', e.telefone]].filter(x => x && x[1]).map(([k, v]) => `<li><b>${esc(k)}</b>${esc(v)}</li>`).join('');
+    $('fichas').innerHTML = [['Níveis', 'Iniciação ao II Ciclo'], e.morada ? ['Onde', e.morada] : null, s.horario ? ['Horário', s.horario] : null, ['Contacto', e.telefone]].filter(x => x && x[1]).map(([k, v]) => `<li><b>${esc(k)}</b>${esc(v)}</li>`).join('');
 
     // atividades (as publicadas ou, se ainda não houver, as habituais de um colégio/)
     let ativ = tipo('atividade').sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
@@ -110,18 +110,18 @@
     // mapa e contactos
     $('mapa').innerHTML = s.lat && s.lng
       ? `<iframe title="Mapa do colégio" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${s.lng - 0.006},${s.lat - 0.004},${Number(s.lng) + 0.006},${Number(s.lat) + 0.004}&layer=mapnik&marker=${s.lat},${s.lng}"></iframe>`
-      : `<iframe title="Mapa do colégio" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent('Zango II, Luanda, Angola')}&z=14&output=embed"></iframe>`;
+      : `<iframe title="Mapa do colégio" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent((e.morada ? e.morada + ', ' : '') + 'Luanda, Angola')}&z=14&output=embed"></iframe>`;
     $('cartoes-contacto').innerHTML = [
       tel && ['tel:' + tel, IC.tel, '#ff6b6b', 'Telefone', e.telefone],
       wa && ['https://wa.me/' + wa, IC.wa, '#25d366', 'WhatsApp', e.whatsapp || e.telefone],
       e.email && ['mailto:' + e.email, IC.mail, '#9b5de5', 'E-mail', e.email],
-      ['' + mapaUrl(s, e), IC.pin, '#2bb3e6', 'Morada (toque para ver o caminho)', e.morada || 'Zango II'],
+      ['' + mapaUrl(s, e), IC.pin, '#2bb3e6', 'Morada (toque para ver o caminho)', e.morada || 'Ver no mapa'],
       s.horario && ['', IC.hora, '#ffb020', 'Horário', s.horario]
-    ].filter(Boolean).map(([href, ic, cor, rot, val]) => `<${href ? `a href="${esc(href)}" ${/^https/.test(href) ? 'target="_blank" rel="noopener"' : ''}` : 'div'} class="contacto"><span class="ic" style="background:${cor}">${ic}</span><div><b>${esc(rot)}</b><span>${esc(val)}</span></div></${href ? 'a' : 'div'}>`).join('') +
+    ].filter(Boolean).map(([href, ic, cor, rot, val]) => `<${href ? `a href="${esc(href)}" ${/^https/.test(href) ? 'target="_blank" rel="noopener"' : ''}` : 'div'} class="contacto"><span class="ic">${ic}</span><div><b>${esc(rot)}</b><span>${esc(val)}</span></div></${href ? 'a' : 'div'}>`).join('') +
       (s.facebook || s.instagram ? `<div class="contacto"><div><b>Redes sociais</b><span>${s.facebook ? `<a href="${esc(s.facebook)}" target="_blank" rel="noopener">Facebook</a> ` : ''}${s.instagram ? `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}</span></div></div>` : '');
     // menu
-    const sec = [['atividades', 'Atividades'], ['festa', 'Festa'], ['novidades', 'Novidades'], ['galeria', 'Galeria'], ['honra', 'Quadro de honra'], ['contactos', 'Contactos'], ['mensagens', 'Sugestões']];
-    $('menu').innerHTML = sec.filter(([id]) => !$(id).hidden).map(([id, t]) => `<a href="#${id}" onclick="document.body.classList.remove('menu-aberto')">${t}</a>`).join('');
+    const sec = [['ensino', 'Ensino'], ['atividades', 'O colégio'], ['agenda', 'Calendário'], ['novidades', 'Notícias'], ['honra', 'Quadro de honra'], ['galeria', 'Galeria'], ['contactos', 'Contactos'], ['mensagens', 'Matrículas']];
+    $('menu').innerHTML = sec.filter(([id]) => !$(id).hidden).map(([id, t]) => `<a href="#${id}" onclick="document.body.classList.remove('menu-aberto')">${t}</a>`).join('') + '<a class="menu-pais" href="../pais.html">Portal do encarregado</a>';
   }
 
   let relogio = null;

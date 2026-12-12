@@ -18,7 +18,7 @@ const Admin = {
       const cs = DB.list('criancas').filter(c => c.ativo);
       const pres = DB.list('presencas').filter(p => p.data === h && p.entrada && !p.saida).length;
       const rec = DB.list('reclamacoes').filter(r => r.estado !== 'Resolvida').length;
-      kpis += UI.cartao('Alunos ativos', cs.length, `${cs.filter(c => c.transporte?.usa).length} usam transporte`) + UI.cartao('No colégio agora', pres, `de ${cs.length}`, 'verde');
+      kpis += App.pode('academico') ? '' : UI.cartao('Alunos ativos', cs.length, `${cs.filter(c => c.transporte?.usa).length} usam transporte`) + UI.cartao('No colégio agora', pres, `de ${cs.length}`, 'verde');
       if (rec) alertas.push(['✉️', `${rec} reclamação(ões) por resolver`, 'reclamacoes', 'amarelo']);
       const ped = PaisEscola.pendentesAutorizados().length;
       if (ped) alertas.push(['📋', `${ped} pedido(s) dos pais para alterar autorizados a recolher`, 'pedidosPais', 'vermelho']);
@@ -46,11 +46,12 @@ const Admin = {
     }
     alertas.sort((a, b) => (a[3] === 'vermelho' ? 0 : 1) - (b[3] === 'vermelho' ? 0 : 1));
     const atalhos = [
-      ['administracao', 'presencas', '🕘 Registar entrada/saída'], ['administracao', 'criancas', '👶 Novo aluno'],
+      ['administracao', 'presencas', '🕘 Registar entrada/saída'], ['administracao', 'criancas', '🧑‍🎓 Novo aluno'], ['administracao', 'matriculas', '🎓 Matrículas'], ['administracao', 'horarios', '🗓️ Horários'],
       ['tesouraria', 'cobrancas', '💰 Receber pagamento'], ['estoque', 'produtos', '📦 Ver estoque'], ['rh', 'presencasFunc', '🕘 Faltas dos colaboradores'], ['tesouraria', 'caixa', '💸 Saída de caixa']
     ].filter(a => App.pode(a[0]));
-    el.innerHTML = UI.cabecalho(`Olá, ${u.nome}`, `${cfg.nome} · ${new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`) +
-      Atualizacao.quadroPainel() +
+    const academico = App.pode('academico');
+    el.innerHTML = UI.cabecalho(academico ? 'Painel do colégio' : `Olá, ${u.nome}`, academico ? `${UI.esc(u.nome)} · ${UI.esc(PERFIS[u.perfil])}` : `${cfg.nome} · ${new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`) +
+      Atualizacao.quadroPainel() + (academico ? Acad.painelGestao() + (kpis ? '<h3 class="pg-titulo">Gestão</h3>' : '') : '') +
       `<div class="kpis">${kpis}</div>
       <div class="painel-grid"><section class="cartao"><h3>Alertas ${alertas.length ? UI.badge(alertas.length, 'vermelho') : ''}</h3>
         ${alertas.length ? `<ul class="lista-alertas">${alertas.map(([i, t, p, c]) => `<li class="${c}"><a href="#/${p}">${i} ${UI.esc(t)}</a></li>`).join('')}</ul>` : '<p class="painel-ok">✔ Está tudo em ordem.</p>'}</section>

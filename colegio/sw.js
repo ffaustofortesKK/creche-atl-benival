@@ -1,6 +1,6 @@
 /* Service worker: permite instalar a app e usá-la sem internet.
    Ao publicar uma versão nova, mude o número em VERSAO para os telemóveis atualizarem. */
-const VERSAO = 'colegio-smg-v2';
+const VERSAO = 'colegio-smg-v3';
 const FICHEIROS = [
   './', './index.html', './admin.html', './cantina.html', './secretaria.html', './professor.html', './tesouraria.html', './armazem.html', './rh.html', './pais.html', './instalar.html', './css/style.css', './css/pais.css',
   './js/versao.js', './js/db.js', './js/ui.js', './js/exportar.js', './js/sha256.js', './js/alergias.js', './js/notas.js', './js/pais-dados.js', './js/vendor/qrcode.js', './js/nuvem.js', './js/pais.js', './js/app.js',
