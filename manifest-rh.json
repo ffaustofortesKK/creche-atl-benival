@@ -1,13 +1,13 @@
 {
-  "id": "colegio-smg-rh",
-  "name": "Colégio Santa Maria Gaspar — Recursos Humanos",
-  "short_name": "SMG RH",
+  "id": "atl-benival-rh",
+  "name": "Creche e ATL - Benival — Recursos Humanos",
+  "short_name": "Benival RH",
   "lang": "pt",
   "start_url": "./rh.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f5",
-  "theme_color": "#1e2a5a",
+  "theme_color": "#0f2e2b",
   "icons": [
     {
       "src": "icons/rh-192.png",

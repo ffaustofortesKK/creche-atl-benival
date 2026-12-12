@@ -1,13 +1,13 @@
 {
-  "id": "colegio-smg-tesouraria",
-  "name": "Colégio Santa Maria Gaspar — Tesouraria",
-  "short_name": "SMG Tesouraria",
+  "id": "atl-benival-tesouraria",
+  "name": "Creche e ATL - Benival — Tesouraria",
+  "short_name": "Benival Tesouraria",
   "lang": "pt",
   "start_url": "./tesouraria.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f5",
-  "theme_color": "#1e2a5a",
+  "theme_color": "#0f2e2b",
   "icons": [
     {
       "src": "icons/tesouraria-192.png",

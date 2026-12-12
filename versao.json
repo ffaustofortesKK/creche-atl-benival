@@ -1,8 +1,26 @@
 {
-  "versao": "2026.12.12.2",
-  "data": "2026-12-12",
+  "versao": "2026.12.12.4",
+  "data": "2026-12-11",
   "notas": [
     "RH: cargo escolhido numa lista (Professor, Motorista, Auxiliar de limpeza…) com o departamento preenchido sozinho",
-    "Primeira versão do Colégio Santa Maria Gaspar: Académico (turmas, disciplinas, professores, horários, provas, pautas, boletins, matrículas), app do Professor e notas na app dos pais"
+    "Painel do Administrador: quadro \"Atualização do sistema\" com botão para atualizar todos os programas",
+    "Administrador: botão \"🔄 Atualizar sistema\" sempre visível no topo, que avisa quando há versão nova e atualiza todos os programas",
+    "Tesouraria: multa por atraso nas propinas (pagamento do dia 1 ao dia 10) e nova página Previsões e balanço",
+    "Leitor de QR sempre pronto no posto de entrada e na cantina (mesmo com o cursor fora da caixa) e compatível com leitores configurados com outro teclado",
+    "Cantina: categorias na altura da venda (Ementa, Bebidas, Refeições, Sobremesas…). RH: férias na ficha do colaborador (dias por ano, transitados, férias marcadas e saldo)",
+    "App \"Benival — Todas as apps\": instala-se uma vez no telemóvel e abre todas as outras (botão ⬅ Apps para voltar)",
+    "O módulo \"Estoque\" passa a chamar-se \"Armazém\"",
+    "Ícones novos e diferentes para cada app; página instalar.html para instalar todas no telemóvel",
+    "Apps próprias para instalar no telemóvel: Secretaria, Tesouraria, Estoque e RH (além de Administrador e Cantina)",
+    "App dos pais sem ligação online: atualizações por WhatsApp (protegidas pelo PIN) e envio das alterações dos pais à escola",
+    "Acesso à app para os dois encarregados no registo do aluno; irmãos ficam na mesma app",
+    "App dos pais: mensagem clara quando ainda não está ligada à creche",
+    "Correção: o código QR e o link da app dos pais apontam sempre para o endereço público da app",
+    "O módulo \"Administração\" passa a chamar-se \"Secretaria\"",
+    "Site da creche (atividades, mapa, contactos, novidades, galeria, quadro de honra, festa, sugestões e reclamações)",
+    "Ao registar um aluno: cartão e acesso do encarregado à app criados logo",
+    "Foto do aluno (escola e pais) no cartão, posto de entrada e cantina",
+    "Autorização de publicação no site na matrícula e na app dos pais",
+    "Tesouraria: símbolo com o número de alunos com propinas em atraso"
   ]
 }

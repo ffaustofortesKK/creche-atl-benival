@@ -3,30 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e2a5a">
-  <title>Colégio Santa Maria Gaspar — Instalar as apps</title>
+  <meta name="theme-color" content="#0f2e2b">
+  <title>Creche e ATL - Benival — Instalar as apps</title>
   <link rel="manifest" href="manifest-todas.json">
   <link rel="icon" href="icons/todas-192.png">
   <link rel="apple-touch-icon" href="icons/todas-apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="SMG">
+  <meta name="apple-mobile-web-app-title" content="Benival">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f6f5; color: #17302c; }
-    header { background: linear-gradient(135deg, #1e2a5a, #3b4fa8); color: #fff; padding: 22px 18px 26px; text-align: center; }
+    header { background: linear-gradient(135deg, #0f2e2b, #1f6f63); color: #fff; padding: 22px 18px 26px; text-align: center; }
     header h1 { margin: 0 0 4px; font-size: 1.35rem; }
     header p { margin: 0; opacity: .85; font-size: .95rem; }
     main { max-width: 760px; margin: 0 auto; padding: 16px; }
     .ajuda { background: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); font-size: .95rem; line-height: 1.45; }
-    .ajuda b { color: #1e2a5a; }
-    .tudo { background: linear-gradient(135deg, #1e2a5a, #3b4fa8); color: #fff; border-radius: 16px; padding: 16px; margin-bottom: 16px; display: flex; gap: 14px; align-items: center; }
+    .ajuda b { color: #0f2e2b; }
+    .tudo { background: linear-gradient(135deg, #0f2e2b, #1f6f63); color: #fff; border-radius: 16px; padding: 16px; margin-bottom: 16px; display: flex; gap: 14px; align-items: center; }
     .tudo img { width: 64px; height: 64px; border-radius: 16px; flex: none; }
     .tudo h2 { margin: 0 0 4px; font-size: 1.1rem; }
     .tudo p { margin: 0 0 10px; font-size: .9rem; opacity: .9; }
-    .tudo .btn { background: #fff; color: #1e2a5a; }
+    .tudo .btn { background: #fff; color: #0f2e2b; }
     .tudo ol { margin: 4px 0 0; padding-left: 20px; font-size: .9rem; }
-    .titulo2 { font-size: 1rem; margin: 18px 4px 10px; color: #1e2a5a; }
+    .titulo2 { font-size: 1rem; margin: 18px 4px 10px; color: #0f2e2b; }
     body.app header p, body.app .ajuda, body.app .tudo, body.app .titulo2, body.app .app p, body.app .qr { display: none; }
     body.app .app small { margin-bottom: 8px; }
     .ajuda ol { margin: 6px 0 0; padding-left: 20px; }
@@ -36,7 +36,7 @@
     .app h2 { margin: 10px 0 2px; font-size: 1.05rem; }
     .app p { margin: 0 0 10px; font-size: .85rem; color: #4b625e; min-height: 2.4em; }
     .app small { display: block; font-size: .8rem; color: #4b625e; margin-bottom: 10px; }
-    .btn { display: block; width: 100%; padding: 12px; border-radius: 12px; background: #1e2a5a; color: #fff; text-decoration: none; font-weight: 600; font-size: .95rem; }
+    .btn { display: block; width: 100%; padding: 12px; border-radius: 12px; background: #0f2e2b; color: #fff; text-decoration: none; font-weight: 600; font-size: .95rem; }
     .qr { display: none; margin-top: 10px; }
     .qr svg { width: 130px; height: 130px; }
     body.pc .qr { display: block; }
@@ -45,7 +45,7 @@
 </head>
 <body>
   <header>
-    <h1>🎓 Colégio Santa Maria Gaspar</h1>
+    <h1>🧸 Creche e ATL - Benival</h1>
     <p>Instalar as aplicações no telemóvel</p>
   </header>
   <main>
@@ -60,8 +60,7 @@
   <script>
     const APPS = [
       ['admin.html', 'admin', 'Administrador', 'Vê e gere tudo: todos os módulos, utilizadores e configurações.', 'admin'],
-      ['professor.html', 'professor', 'Professor', 'As suas turmas: marcar provas, lançar notas, horário.', 'o seu utilizador'],
-      ['secretaria.html', 'administracao', 'Secretaria', 'Alunos, presenças, cartões, transporte, eventos e app dos pais.', 'administracao'],
+      ['secretaria.html', 'administracao', 'Secretaria', 'Crianças, presenças, cartões, transporte, eventos e app dos pais.', 'administracao'],
       ['tesouraria.html', 'tesouraria', 'Tesouraria', 'Propinas, faturas, caixa, despesas e contabilidade.', 'tesouraria'],
       ['cantina.html', 'cantina', 'Cantina', 'Venda com o cartão do aluno, ementa e produtos.', 'cantina'],
       ['rh.html', 'rh', 'Recursos Humanos', 'Funcionários, presenças, faltas, férias e salários.', 'rh'],
@@ -76,16 +75,16 @@
     else if (!ios && !android) document.body.classList.add('pc');
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 
-    /* Instalar TODAS as apps de uma vez: esta página é ela própria uma app ("SMG").
+    /* Instalar TODAS as apps de uma vez: esta página é ela própria uma app ("Benival").
        Depois de instalada, abre com a lista de apps e cada uma abre dentro dela. */
     let pedido = null;
     const tudo = document.getElementById('tudo');
     function desenharTudo() {
       const topo = '<img src="icons/todas-192.png" alt=""><div style="flex:1"><h2>Instalar todas de uma vez</h2>';
-      if (pedido) tudo.innerHTML = topo + '<p>Um só ícone "SMG" no telemóvel com todas as apps lá dentro.</p><button class="btn" id="btn-tudo">⬇ Instalar todas as apps</button></div>';
-      else if (ios) tudo.innerHTML = topo + '<p>Um só ícone "SMG" com todas as apps lá dentro:</p><ol><li>No <b>Safari</b>, toque em <b>Partilhar</b> (quadrado com seta).</li><li><b>Adicionar ao ecrã principal</b> → <b>Adicionar</b>.</li></ol></div>';
-      else if (android) tudo.innerHTML = topo + '<p>Um só ícone "SMG" com todas as apps lá dentro:</p><ol><li>No <b>Chrome</b>, toque no menu <b>⋮</b>.</li><li><b>Instalar app</b> (ou <b>Adicionar ao ecrã principal</b>).</li></ol></div>';
-      else tudo.innerHTML = topo + '<p>Aponte a câmara do telemóvel para este código e instale a página: fica um só ícone "SMG" com todas as apps.</p></div><div style="background:#fff;border-radius:10px;padding:6px">' + (window.QR ? QR.svg(location.href.split(/[?#]/)[0], 110, 'M') : '') + '</div>';
+      if (pedido) tudo.innerHTML = topo + '<p>Um só ícone "Benival" no telemóvel com todas as apps lá dentro.</p><button class="btn" id="btn-tudo">⬇ Instalar todas as apps</button></div>';
+      else if (ios) tudo.innerHTML = topo + '<p>Um só ícone "Benival" com todas as apps lá dentro:</p><ol><li>No <b>Safari</b>, toque em <b>Partilhar</b> (quadrado com seta).</li><li><b>Adicionar ao ecrã principal</b> → <b>Adicionar</b>.</li></ol></div>';
+      else if (android) tudo.innerHTML = topo + '<p>Um só ícone "Benival" com todas as apps lá dentro:</p><ol><li>No <b>Chrome</b>, toque no menu <b>⋮</b>.</li><li><b>Instalar app</b> (ou <b>Adicionar ao ecrã principal</b>).</li></ol></div>';
+      else tudo.innerHTML = topo + '<p>Aponte a câmara do telemóvel para este código e instale a página: fica um só ícone "Benival" com todas as apps.</p></div><div style="background:#fff;border-radius:10px;padding:6px">' + (window.QR ? QR.svg(location.href.split(/[?#]/)[0], 110, 'M') : '') + '</div>';
       const b = document.getElementById('btn-tudo');
       if (b) b.onclick = () => { pedido.prompt(); pedido.userChoice.finally(() => { pedido = null; desenharTudo(); }); };
     }

@@ -1,13 +1,13 @@
 {
-  "id": "colegio-smg-cantina",
-  "name": "Colégio Santa Maria Gaspar — Cantina",
-  "short_name": "SMG Cantina",
+  "id": "atl-benival-cantina",
+  "name": "Creche e ATL - Benival — Cantina",
+  "short_name": "Benival Cantina",
   "lang": "pt",
   "start_url": "./cantina.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f5",
-  "theme_color": "#1e2a5a",
+  "theme_color": "#0f2e2b",
   "icons": [
     {
       "src": "icons/cantina-192.png",

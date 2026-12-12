@@ -1,13 +1,13 @@
 {
-  "id": "colegio-smg-todas",
-  "name": "Colégio Santa Maria Gaspar — Todas as apps",
-  "short_name": "SMG",
+  "id": "atl-benival-todas",
+  "name": "Creche e ATL - Benival — Todas as apps",
+  "short_name": "Benival",
   "lang": "pt",
   "start_url": "./instalar.html?app=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f5",
-  "theme_color": "#1e2a5a",
+  "theme_color": "#0f2e2b",
   "icons": [
     {
       "src": "icons/todas-192.png",
@@ -26,5 +26,5 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Todas as aplicações da Colégio Santa Maria Gaspar num só ícone."
+  "description": "Todas as aplicações da Creche e ATL - Benival num só ícone."
 }
