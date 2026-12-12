@@ -552,6 +552,9 @@ const Acad = {
     return `<div class="kpis">${UI.cartao('As minhas turmas', turmas.length, at.length + ' disciplina(s)')}${UI.cartao('Alunos', turmas.reduce((s, t) => s + this.alunos(t).length, 0))}${UI.cartao('Provas marcadas', prox.length, 'a partir de hoje', 'azul')}${UI.cartao('Notas por lançar', porLancar.length, 'provas já feitas', porLancar.length ? 'amarelo' : 'verde')}</div>
       <div class="painel-grid"><section class="cartao"><h3>Aulas de hoje</h3>${aulas.length ? aulas.map(a => `<div class="alerta-linha"><div><b>${UI.esc(tempos[a.tempo] || '')}</b> — ${UI.esc(this.nomeDisc(a.disciplinaId))}</div><div>${UI.esc(a.turma)}</div></div>`).join('') : '<p class="suave">Sem aulas no horário de hoje.</p>'}</section>
       <section class="cartao"><h3>Notas por lançar ${porLancar.length ? UI.badge(porLancar.length, 'amarelo') : ''}</h3>${porLancar.length ? porLancar.map(p => `<div class="alerta-linha"><div><b>${UI.esc(p.turma)}</b> · ${UI.esc(this.nomeDisc(p.disciplinaId))} <small>${UI.esc(p.titulo || p.tipo)} · ${UI.data(p.data)}</small></div><button class="btn prim peq" onclick="Acad.abrirPauta('${p.turma}','${p.disciplinaId}',${p.trimestre})">Lançar</button></div>`).join('') : '<p class="suave">✔ Todas as notas lançadas.</p>'}</section>
+      ${(() => { const f = MeuRH.eu(); if (!f) return ''; const ym = Util.mesAtual(), r = RH.resumo(f.id, ym), ult = DB.list('salarios').filter(x => x.funcionarioId === f.id).sort((x, y) => y.mes.localeCompare(x.mes))[0];
+        return `<section class="cartao"><h3>O meu RH · ${UI.mes(ym)}</h3><div class="alerta-linha"><div>Dias presente: <b>${r.presente}</b> · Atrasos: <b>${r.atraso}</b> · Faltas: <b>${r.fj + r.fi}</b>${r.fi ? ` <span class="neg">(${r.fi} injustificada(s))</span>` : ''}</div><a class="btn peq" href="#/meuRH">Ver</a></div>
+          ${ult ? `<div class="alerta-linha"><div>Salário de ${UI.mes(ult.mes)}: <b>${UI.money(ult.liquido)}</b>${Number(ult.descontos) ? ` <small>(descontos ${UI.money(ult.descontos)})</small>` : ''} ${ult.pago ? UI.badge('Pago', 'verde') : UI.badge('Por pagar', 'amarelo')}</div><a class="btn peq" href="#/meuSalario">Ver</a></div>` : ''}</section>`; })()}
       <section class="cartao"><h3>Próximas provas</h3>${prox.length ? prox.map(p => `<div class="alerta-linha"><div><b>${UI.data(p.data)}</b> · ${UI.esc(p.turma)} · ${UI.esc(this.nomeDisc(p.disciplinaId))} <small>${UI.esc(p.titulo || p.tipo)}</small></div></div>`).join('') : '<p class="suave">Nenhuma prova marcada.</p>'}<p><button class="btn" onclick="Acad.formProva()">+ Marcar prova</button></p></section></div>`;
   }
 };
@@ -566,3 +569,47 @@ Pages.provas = { titulo: 'Provas', icone: '📝', area: 'academico', render: el 
 Pages.pautas = { titulo: 'Lançar notas (pautas)', icone: '✏️', area: 'academico', render: el => Acad.renderPautas(el) };
 Pages.boletins = { titulo: 'Boletins', icone: '📄', area: 'academico', render: el => Acad.renderBoletins(el) };
 Pages.matriculas = { titulo: 'Matrículas', icone: '🎓', area: 'academico', gestao: true, render: el => Acad.renderMatriculas(el) };
+
+/* =========================================================
+   O MEU RH — o professor acompanha as suas presenças, faltas,
+   férias, descontos e folhas de salário (só leitura; quem
+   regista é o DCH / Recursos Humanos)
+   ========================================================= */
+const MeuRH = {
+  mes: '',
+  eu() { const id = App.user && App.user.funcionarioId; return id ? DB.get('funcionarios', id) : null; },
+  semFicha() { return '<div class="painel-alerta"><p>Este utilizador ainda não está ligado a uma ficha de funcionário. Peça ao DCH / Recursos Humanos para fazer a ligação.</p></div>'; },
+  renderPresencas(el) {
+    const f = this.eu(); if (!f) { el.innerHTML = UI.cabecalho('Presenças e faltas', '') + this.semFicha(); return; }
+    const ym = this.mes || Util.mesAtual(), r = RH.resumo(f.id, ym), fr = RH.feriasResumo(f);
+    const regs = DB.list('presencasFunc').filter(p => p.funcionarioId === f.id && p.data.slice(0, 7) === ym).sort((a, b) => b.data.localeCompare(a.data));
+    const aus = DB.list('ausencias').filter(a => a.funcionarioId === f.id && (a.fim || a.inicio) >= Util.addDias(Util.hoje(), -365)).sort((a, b) => b.inicio.localeCompare(a.inicio));
+    const sug = Math.round(Number(f.salario || 0) / 30 * r.fi);
+    const cor = e => ({ Presente: 'verde', Atraso: 'amarelo', 'Falta justificada': 'azul', 'Falta injustificada': 'vermelho', 'Meio dia': 'amarelo', 'Saída antecipada': 'amarelo' }[e] || 'cinza');
+    el.innerHTML = UI.cabecalho('As minhas presenças e faltas', `${UI.esc(f.nome)} · ${UI.esc(f.cargo || '')}`,
+      `<input type="month" value="${ym}" onchange="MeuRH.mes=this.value;App.render()">`) +
+      `<div class="kpis">${UI.cartao('Dias presente', r.presente, UI.mes(ym), 'verde')}${UI.cartao('Atrasos', r.atraso, '', r.atraso ? 'amarelo' : '')}
+        ${UI.cartao('Faltas justificadas', r.fj, '', r.fj ? 'azul' : '')}${UI.cartao('Faltas injustificadas', r.fi, r.fi ? `desconto previsto ${UI.money(sug)}` : 'sem desconto', r.fi ? 'vermelho' : 'verde')}
+        ${UI.cartao('Férias por marcar', `${fr.restantes} dias`, `de ${fr.direito} em ${fr.ano}${fr.emFerias ? ' · de férias hoje' : ''}`, 'azul')}</div>` +
+      (r.fi ? `<div class="painel-alerta"><p><b>${r.fi} falta(s) injustificada(s)</b> em ${UI.mes(ym)}. Pela regra do colégio (salário base ÷ 30 × dias), o desconto previsto é de <b>${UI.money(sug)}</b>. O valor final é decidido pelo DCH na folha de salário.</p></div>` : '') +
+      `<section class="cartao"><h3>Registos de ${UI.mes(ym)}</h3>` + UI.tabela(['Data', 'Situação', 'Entrada', 'Saída', 'Motivo / justificação'], regs.map(p => [UI.data(p.data), UI.badge(p.estado || '—', cor(p.estado)), UI.esc(p.entrada || '—'), UI.esc(p.saida || '—'), UI.esc([p.motivo, p.justificada ? 'justificação entregue' : ''].filter(Boolean).join(' · ') || '—')]), 'Sem registos neste mês.') + `</section>` +
+      `<section class="cartao" style="margin-top:16px"><h3>Férias e ausências (últimos 12 meses)</h3>` + UI.tabela(['Tipo', 'De', 'Até', 'Dias', 'Observações'], aus.map(a => [UI.esc(a.tipo), UI.data(a.inicio), UI.data(a.fim), a.dias, UI.esc(a.obs || '')]), 'Sem férias ou ausências registadas.') + `</section>` +
+      `<p class="nota">Só de consulta. Se algum registo estiver errado, fale com o DCH / Recursos Humanos.</p>`;
+  },
+  renderSalarios(el) {
+    const f = this.eu(); if (!f) { el.innerHTML = UI.cabecalho('Folha de salário', '') + this.semFicha(); return; }
+    const l = DB.list('salarios').filter(s => s.funcionarioId === f.id).sort((a, b) => b.mes.localeCompare(a.mes));
+    const ano = Util.hoje().slice(0, 4), doAno = l.filter(s => s.mes.startsWith(ano));
+    el.innerHTML = UI.cabecalho('A minha folha de salário', `${UI.esc(f.nome)} · ${UI.esc(f.cargo || '')}`) +
+      `<div class="kpis">${UI.cartao('Salário base', UI.money(f.salario || 0), 'mensal')}${UI.cartao('Subsídios', UI.money(f.subsidios || 0), 'mensais')}
+        ${UI.cartao('Descontos em ' + ano, UI.money(Util.soma(doAno, 'descontos')), `${doAno.filter(s => Number(s.descontos)).length} mês(es) com desconto`, 'amarelo')}
+        ${UI.cartao('Recebido em ' + ano, UI.money(Util.soma(doAno.filter(s => s.pago), 'liquido')), `${doAno.filter(s => s.pago).length} mês(es) pagos`, 'verde')}</div>` +
+      UI.tabela(['Mês', 'Base', 'Subsídios', 'Descontos', 'Líquido', 'Estado', 'Observações', ''], l.map(s => [`<strong>${UI.mes(s.mes)}</strong>`, UI.money(s.base), UI.money(s.subsidios),
+        Number(s.descontos) ? `<span class="neg">− ${UI.money(s.descontos)}</span>` : '—', `<strong>${UI.money(s.liquido)}</strong>`,
+        s.pago ? UI.badge('Pago' + (s.dataPagamento ? ' ' + UI.data(s.dataPagamento) : ''), 'verde') : UI.badge('Por pagar', 'amarelo'), `<small>${UI.esc(s.obs || '')}</small>`,
+        `<button class="btn peq" onclick="RH.recibo('${s.id}')">Recibo</button>`]), 'Ainda não há folhas de salário.') +
+      `<p class="nota">Os descontos (IRT, INSS, faltas injustificadas, adiantamentos) são lançados pelo DCH. Carregue em <b>Recibo</b> para ver ou imprimir o recibo de cada mês.</p>`;
+  }
+};
+Pages.meuRH = { titulo: 'Presenças e faltas', icone: '🕘', area: 'professor', soProfessor: true, render: el => MeuRH.renderPresencas(el) };
+Pages.meuSalario = { titulo: 'Folha de salário', icone: '💵', area: 'professor', soProfessor: true, render: el => MeuRH.renderSalarios(el) };

@@ -11,6 +11,7 @@ const MENU = [
   { titulo: null, itens: ['painel'] },
   { titulo: 'Secretaria', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'siteColégio', 'reclamacoes'] },
   { titulo: 'Académico', area: 'academico', itens: ['turmasAcad', 'provas', 'pautas', 'boletins', 'horarios', 'professores', 'disciplinas', 'matriculas'] },
+  { titulo: 'O meu RH', area: 'professor', itens: ['meuRH', 'meuSalario'] },
   { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'previsoes', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
   { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
   { titulo: 'Armazém', area: 'estoque', itens: ['produtos', 'movimentos'] },
@@ -49,7 +50,7 @@ const App = {
     return !minhas || minhas.includes(area);
   },
   // páginas de gestão (disciplinas, professores, matrículas) não aparecem ao professor
-  podePagina(p) { return p && this.pode(p.area) && !(p.gestao && this.user.perfil === 'professor'); },
+  podePagina(p) { return p && this.pode(p.area) && !(p.gestao && this.user.perfil === 'professor') && !(p.soProfessor && this.user.perfil !== 'professor'); },
 
   init(reiniciar) {
     if (!reiniciar) DB.load();
@@ -199,7 +200,7 @@ const App = {
     let p = Pages[chave];
     if (!p || !this.podePagina(p)) { chave = inicio; p = Pages[inicio]; }
     const cont = this.contadores();
-    const nav = MENU.filter(g => !g.area || this.pode(g.area)).map(g => `
+    const nav = MENU.filter(g => (!g.area || this.pode(g.area)) && g.itens.some(k => this.podePagina(Pages[k]))).map(g => `
       ${g.titulo ? `<div class="nav-titulo">${UI.esc(g.titulo)}${g.area === 'tesouraria' && cont.cobrancas ? ` <span class="nav-alerta" title="Alunos com propinas em atraso">⚠ ${cont.cobrancas}</span>` : ''}</div>` : ''}
       ${g.itens.filter(k => this.podePagina(Pages[k])).map(k => { const pg = Pages[k]; const n = cont[k]; return `<a href="#/${k}" class="${k === chave ? 'ativo' : ''}" onclick="document.getElementById('lateral').classList.remove('aberta')"><span class="ic">${pg.icone}</span>${UI.esc(pg.titulo)}${n ? `<span class="contador">${n}</span>` : ''}</a>`; }).join('')}`).join('');
     const cfg = DB.data.config;
