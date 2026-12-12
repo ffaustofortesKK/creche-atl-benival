@@ -1,15 +1,15 @@
 -- =====================================================================
---  Creche e ATL - Benival — base de dados online (Supabase)
+--  Colégio Santa Maria Gaspar — base de dados online (Supabase)
 --  Como usar: Supabase → SQL Editor → New query → colar TUDO → Run.
 --  ANTES de correr, troque o e-mail na secção 1 pelo e-mail da conta
---  da creche (a mesma que vai criar em Authentication → Users).
+--  do colégio (a mesma que vai criar em Authentication → Users).
 --  Pode correr o script outra vez sem perder dados.
 -- =====================================================================
 
 create extension if not exists pgcrypto with schema extensions;
 
 -- ---------------------------------------------------------------------
--- 1) Contas da escola autorizadas (computadores da creche)
+-- 1) Contas da escola autorizadas (computadores do colégio)
 -- ---------------------------------------------------------------------
 create table if not exists public.contas_escola (email text primary key);
 alter table public.contas_escola enable row level security;
@@ -23,7 +23,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- 2) Todos os dados da creche: uma linha por registo
+-- 2) Todos os dados do colégio: uma linha por registo
 -- ---------------------------------------------------------------------
 create table if not exists public.registos (
   colecao       text        not null,
@@ -174,6 +174,20 @@ begin
                  'alergenios', coalesce(dados -> 'alergenios', '[]'::jsonb)) order by dados ->> 'data', dados ->> 'ordem')
                from public.registos where colecao = 'ementa' and not apagado
                  and dados ->> 'data' between to_char(current_date - 1, 'YYYY-MM-DD') and to_char(current_date + 14, 'YYYY-MM-DD')), '[]'::jsonb),
+    'academico', (select jsonb_build_object(
+        'anoLetivo', c.dados ->> 'anoLetivo', 'trimestre', coalesce((c.dados ->> 'trimestreAtual')::int, 1), 'escalas', c.dados -> 'escalas',
+        'turmas', coalesce((select jsonb_agg(jsonb_build_object('nome', t.dados ->> 'nome', 'classe', t.dados ->> 'classe')) from public.registos t
+                 where t.colecao = 'turmas' and not t.apagado and t.dados ->> 'anoLetivo' = c.dados ->> 'anoLetivo' and t.dados ->> 'nome' in (select k.dados ->> 'turma' from public.registos k where k.colecao = 'criancas' and not k.apagado and v_ids ? k.id)), '[]'::jsonb),
+        'disciplinas', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'nome', d.dados ->> 'nome', 'classes', coalesce(d.dados -> 'classes', '[]'::jsonb),
+                 'ordem', coalesce((d.dados ->> 'ordem')::numeric, 0))) from public.registos d
+                 where d.colecao = 'disciplinas' and not d.apagado and coalesce((d.dados ->> 'ativa')::boolean, true)), '[]'::jsonb),
+        'provas', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'turma', p.dados ->> 'turma', 'disciplinaId', p.dados ->> 'disciplinaId',
+                 'trimestre', (p.dados ->> 'trimestre')::int, 'tipo', p.dados ->> 'tipo', 'data', p.dados ->> 'data', 'titulo', coalesce(p.dados ->> 'titulo', ''),
+                 'anoLetivo', p.dados ->> 'anoLetivo')) from public.registos p
+                 where p.colecao = 'provas' and not p.apagado and p.dados ->> 'anoLetivo' = c.dados ->> 'anoLetivo' and p.dados ->> 'turma' in (select k.dados ->> 'turma' from public.registos k where k.colecao = 'criancas' and not k.apagado and v_ids ? k.id)), '[]'::jsonb),
+        'notas', coalesce((select jsonb_agg(jsonb_build_object('provaId', n.dados ->> 'provaId', 'criancaId', n.dados ->> 'criancaId', 'valor', (n.dados ->> 'valor')::numeric))
+                 from public.registos n where n.colecao = 'notasProvas' and not n.apagado and v_ids ? (n.dados ->> 'criancaId')), '[]'::jsonb))
+      from public.registos c where c.colecao = 'config' and c.id = 'config'),
     'produtos', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', dados ->> 'nome', 'categoria', dados ->> 'categoria',
                  'precoVenda', (dados ->> 'precoVenda')::numeric, 'descricao', dados ->> 'descricao', 'alergenios', coalesce(dados -> 'alergenios', '[]'::jsonb),
                  'disponivel', coalesce((dados ->> 'controlaStock')::boolean, true) = false or coalesce((dados ->> 'quantidade')::numeric, 0) > 0) order by dados ->> 'categoria', dados ->> 'nome')
@@ -278,7 +292,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 5) Site público da creche
+-- 5) Site público do colégio
 --    site_dados: só o conteúdo marcado como publicado (sem dados de alunos).
 --    site_mensagem: sugestões e reclamações do site entram na caixa de reclamações.
 -- ---------------------------------------------------------------------

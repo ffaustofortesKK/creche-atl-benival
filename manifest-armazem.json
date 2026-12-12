@@ -1,13 +1,13 @@
 {
-  "id": "atl-benival-armazem",
-  "name": "Creche e ATL - Benival — Armazém",
-  "short_name": "Benival Armazém",
+  "id": "colegio-smg-armazem",
+  "name": "Colégio Santa Maria Gaspar — Armazém",
+  "short_name": "SMG Armazém",
   "lang": "pt",
   "start_url": "./armazem.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f5",
-  "theme_color": "#0f2e2b",
+  "theme_color": "#1e2a5a",
   "icons": [
     {
       "src": "icons/estoque-192.png",

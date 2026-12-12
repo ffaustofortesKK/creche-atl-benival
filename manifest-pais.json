@@ -1,13 +1,13 @@
 {
-  "id": "atl-benival-pais",
-  "name": "Creche e ATL - Benival — Encarregados",
-  "short_name": "Benival Pais",
+  "id": "colegio-smg-pais",
+  "name": "Colégio Santa Maria Gaspar — Encarregados",
+  "short_name": "SMG Pais",
   "lang": "pt",
   "start_url": "./pais.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6f5",
-  "theme_color": "#115e59",
+  "theme_color": "#1e2a5a",
   "icons": [
     {
       "src": "icons/pais-192.png",
