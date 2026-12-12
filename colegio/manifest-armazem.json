@@ -1,0 +1,30 @@
+{
+  "id": "colegio-smg-armazem",
+  "name": "Colégio Santa Maria Gaspar — Armazém",
+  "short_name": "SMG Armazém",
+  "lang": "pt",
+  "start_url": "./armazem.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#1e2a5a",
+  "icons": [
+    {
+      "src": "icons/estoque-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/estoque-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/estoque-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Produtos, entradas e saídas do armazém."
+}

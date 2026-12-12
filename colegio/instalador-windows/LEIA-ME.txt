@@ -1,0 +1,30 @@
+COLÉGIO SANTA MARIA GASPAR - GESTAO  |  Instalacao no computador (Windows 10 / 11)
+==================================================================
+
+1. Clique com o botao direito no ZIP e escolha "Extrair tudo".
+2. Abra a pasta extraida e faca duplo clique em  instalar.bat
+   (se o Windows avisar "O Windows protegeu o seu PC", clique em
+   "Mais informacoes" e depois "Executar mesmo assim").
+3. Escolha os modulos para ESTE computador:
+      1 - Secretaria         4 - Recursos Humanos
+      2 - Tesouraria         5 - Cantina
+      3 - Armazem            6 - Administrador (ve tudo)
+      7 - Professor (lancar notas)
+      Enter = todos
+4. Use os atalhos "Colegio Santa Maria Gaspar - ..." no Ambiente de Trabalho.
+
+Contas iniciais:  admin/admin123   administracao/adm123   tesouraria/tes123
+                  estoque/est123   rh/rh123   cantina/can123     (altere as senhas!)
+
+IMPORTANTE - DADOS
+Os modulos instalados no MESMO computador partilham os mesmos dados.
+Para todos os computadores, telemoveis e a app dos pais verem os mesmos
+dados, ligue a "Ligacao online" (guia LIGACAO-ONLINE.md no GitHub).
+Faca copias de seguranca: modulo Administrador > Copia de seguranca.
+
+ATUALIZACOES
+Os atalhos instalam sozinhos a versao nova do programa ao abrir (precisa de
+internet). Tambem pode usar: Menu Iniciar > Colegio Santa Maria Gaspar > Atualizar.
+Os dados nunca sao apagados numa atualizacao.
+
+Para desinstalar: Menu Iniciar > Colegio Santa Maria Gaspar > Desinstalar.

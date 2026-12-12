@@ -1,0 +1,30 @@
+{
+  "id": "colegio-smg-pais",
+  "name": "Colégio Santa Maria Gaspar — Encarregados",
+  "short_name": "SMG Pais",
+  "lang": "pt",
+  "start_url": "./pais.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#1e2a5a",
+  "icons": [
+    {
+      "src": "icons/pais-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/pais-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/pais-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Acompanhe o seu filho: presenças, propinas, saldo do cartão, cantina e eventos."
+}
