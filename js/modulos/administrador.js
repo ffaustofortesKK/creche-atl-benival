@@ -46,6 +46,7 @@ const Admin = {
       ['tesouraria', 'cobrancas', '💰 Receber pagamento'], ['estoque', 'produtos', '📦 Ver estoque'], ['rh', 'presencasFunc', '🕘 Faltas dos colaboradores'], ['tesouraria', 'caixa', '💸 Saída de caixa']
     ].filter(a => App.pode(a[0]));
     el.innerHTML = UI.cabecalho(`Olá, ${u.nome}`, `${cfg.nome} · ${new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`) +
+      Atualizacao.quadroPainel() +
       `<div class="kpis">${kpis}</div>
       <div class="painel-grid"><section class="cartao"><h3>Alertas ${alertas.length ? UI.badge(alertas.length, 'vermelho') : ''}</h3>
         ${alertas.length ? `<ul class="lista-alertas">${alertas.map(([i, t, p, c]) => `<li class="${c}"><a href="#/${p}">${i} ${UI.esc(t)}</a></li>`).join('')}</ul>` : '<p class="painel-ok">✔ Está tudo em ordem.</p>'}</section>
@@ -251,6 +252,15 @@ const Atualizacao = {
     if (!this.ehAdmin()) return '';
     const nova = this.temNova();
     return `<button class="btn peq ${nova ? 'btn-atualizar-novo' : ''}" onclick="Atualizacao.janela()" title="Atualizar todo o sistema da creche">🔄 ${nova ? 'Nova versão!' : 'Atualizar sistema'}</button>`;
+  },
+  // Quadro no Painel do Administrador: versão atual e botão grande para atualizar todo o sistema
+  quadroPainel() {
+    if (!this.ehAdmin()) return '';
+    const nova = this.temNova(), r = this.remota;
+    return `<div class="quadro-atualizar ${nova ? 'novo' : ''}"><div class="qa-ic">🔄</div>
+      <div class="qa-txt"><strong>${nova ? `Há uma versão nova do sistema: ${UI.esc(r.versao)}` : 'Atualização do sistema'}</strong>
+        <small>${nova ? UI.esc((r.notas || [])[0] || 'Melhorias e correções.') : `Versão instalada: ${UI.esc(VERSAO_APP)}. Carregue para procurar alterações e atualizar todos os programas.`}</small></div>
+      <button class="btn ${nova ? 'prim' : ''}" onclick="Atualizacao.janela()">🔄 ${nova ? 'Atualizar todo o sistema' : 'Atualizar sistema'}</button></div>`;
   },
   // Ao entrar como Administrador, procura sozinho uma versão nova (uma vez por sessão).
   async verificarSilencioso() {

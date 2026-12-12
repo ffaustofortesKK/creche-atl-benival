@@ -365,3 +365,10 @@ pre.codigo { background: #0f2e2b; color: #ccfbf1; padding: 12px; border-radius: 
 
 .btn-atualizar-novo { background: #f2b544; border-color: #f2b544; color: #0f2e2b; font-weight: 700; animation: pulsar 1.6s ease-in-out infinite; }
 @keyframes pulsar { 50% { box-shadow: 0 0 0 6px rgba(242,181,68,.35); } }
+
+.quadro-atualizar { display: flex; align-items: center; gap: 14px; background: #fff; border: 2px solid #d5e2df; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+.quadro-atualizar.novo { border-color: #e8a33d; background: #fff8eb; }
+.quadro-atualizar .qa-ic { font-size: 28px; }
+.quadro-atualizar .qa-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.quadro-atualizar .qa-txt small { color: #4b625e; }
+@media (max-width: 640px) { .quadro-atualizar { flex-wrap: wrap; } .quadro-atualizar .btn { width: 100%; } }
