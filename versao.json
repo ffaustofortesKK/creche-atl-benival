@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.12.1",
+  "versao": "2026.12.12.2",
   "data": "2026-12-11",
   "notas": [
+    "Administrador: botão \"🔄 Atualizar sistema\" sempre visível no topo, que avisa quando há versão nova e atualiza todos os programas",
     "Tesouraria: multa por atraso nas propinas (pagamento do dia 1 ao dia 10) e nova página Previsões e balanço",
     "Leitor de QR sempre pronto no posto de entrada e na cantina (mesmo com o cursor fora da caixa) e compatível com leitores configurados com outro teclado",
     "Cantina: categorias na altura da venda (Ementa, Bebidas, Refeições, Sobremesas…). RH: férias na ficha do colaborador (dias por ano, transitados, férias marcadas e saldo)",

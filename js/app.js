@@ -200,12 +200,13 @@ const App = {
       <div class="principal"><header class="topo">
         <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('lateral').classList.toggle('aberta')">☰</button>
         <div class="topo-titulo">${p.icone} ${UI.esc(p.titulo)}</div>
-        ${this.alertaPropinas()}<div class="topo-user"><span id="estado-nuvem"></span>${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
+        ${this.alertaPropinas()}<div class="topo-user"><span id="estado-nuvem"></span>${Atualizacao.botaoTopo()}${this.botaoInstalar()}<span>${UI.esc(this.user.nome)}<small>${UI.esc(PERFIS[this.user.perfil])}</small></span>
           <button class="btn peq" onclick="Admin.minhaSenha()">Senha</button><button class="btn peq" onclick="App.sair()">Sair</button></div></header>
         ${Atualizacao.precisa() ? `<div class="faixa-atualizacao">🔄 Há uma atualização do programa (versão ${UI.esc(DB.data.config.versaoPedida)}). <button class="btn peq" onclick="Atualizacao.aplicarAqui()">Atualizar agora</button></div>` : ''}
         <main id="conteudo"></main></div></div>`;
     p.render(document.getElementById('conteudo'));
     Nuvem.mostrarEstado();
+    Atualizacao.verificarSilencioso();
   }
 };
 

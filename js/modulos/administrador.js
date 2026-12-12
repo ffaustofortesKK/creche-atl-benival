@@ -244,6 +244,39 @@ const Atualizacao = {
       if (this.maior(v, VERSAO_APP)) this.aplicarAqui(); else App.render();
     }, 'Atualizar todos');
   },
+  /* ---------- Botão "Atualizar sistema" no topo (só Administrador) ---------- */
+  ehAdmin() { return !!(App.user && App.user.perfil === 'admin'); },
+  temNova() { return !!(this.remota && this.maior(this.remota.versao, VERSAO_APP)); },
+  botaoTopo() {
+    if (!this.ehAdmin()) return '';
+    const nova = this.temNova();
+    return `<button class="btn peq ${nova ? 'btn-atualizar-novo' : ''}" onclick="Atualizacao.janela()" title="Atualizar todo o sistema da creche">🔄 ${nova ? 'Nova versão!' : 'Atualizar sistema'}</button>`;
+  },
+  // Ao entrar como Administrador, procura sozinho uma versão nova (uma vez por sessão).
+  async verificarSilencioso() {
+    if (!this.ehAdmin() || this._auto) return; this._auto = true;
+    try { const r = await fetch(FONTE_ATUALIZACAO + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { this.remota = await r.json(); if (this.temNova()) App.render(); } } catch (e) { }
+  },
+  async janela() {
+    UI.modal('🔄 Atualizar o sistema', '<p>A procurar a versão mais recente…</p>', { rodape: '' });
+    await this.verificar();
+    const r = this.remota, pedida = DB.data.config.versaoPedida, nova = this.temNova();
+    const corpo = !r ? `<div class="painel-alerta"><p>${UI.esc(this.erro || 'Não foi possível consultar as atualizações.')}</p></div><p>Verifique a internet e tente de novo.</p>`
+      : `<div class="kpis">${UI.cartao('Este programa', UI.esc(VERSAO_APP), '', nova ? 'amarelo' : 'verde')}${UI.cartao('Versão mais recente', UI.esc(r.versao), 'publicada em ' + UI.data(r.data), nova ? 'amarelo' : 'verde')}</div>
+        <h4>${nova ? '🆕 O que há de novo' : '✔ O sistema está atualizado'}</h4>
+        ${nova && r.notas && r.notas.length ? `<ul class="lista-simples">${r.notas.slice(0, 8).map(n => `<li>${UI.esc(n)}</li>`).join('')}</ul>` : ''}
+        <p class="nota">Ao atualizar, <b>todos os programas da creche</b> (Secretaria, Tesouraria, Cantina, RH, Armazém, outros computadores e telemóveis ligados) recebem o aviso "Há uma atualização" e atualizam com um toque. <b>Os dados não são apagados.</b></p>`;
+    const rodape = !r ? `<button type="button" class="btn prim" onclick="Atualizacao.janela()">Tentar de novo</button>`
+      : (nova || this.maior(r.versao, pedida || '0')) ? `<button type="button" class="btn prim" onclick="UI.fechar();Atualizacao.atualizarTudo()">🔄 Atualizar todo o sistema para a versão ${UI.esc(r.versao)}</button>`
+      : `<button type="button" class="btn" onclick="UI.fechar();Atualizacao.aplicarAqui()">Recarregar este aparelho</button>`;
+    UI.modal('🔄 Atualizar o sistema', corpo, { rodape });
+  },
+  atualizarTudo() {
+    const v = this.remota && this.remota.versao; if (!v) return;
+    DB.data.config.versaoPedida = v; DB.save();
+    UI.toast('Atualização enviada a todos os programas da creche.');
+    if (this.maior(v, VERSAO_APP)) setTimeout(() => this.aplicarAqui(), 600); else App.render();
+  },
   async aplicarAqui() {
     if (this.local()) {
       UI.modal('Atualizar este programa', `<p>Feche este programa e abra-o de novo pelo atalho no Ambiente de Trabalho. A versão nova é descarregada e instalada ao abrir (precisa de internet). Os dados não são apagados.</p>`,
