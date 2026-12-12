@@ -44,7 +44,7 @@ const DB = {
       nome: 'Creche e ATL - Benival', nif: '', morada: 'Zango II, depois do Banco Sol na pedonal da Unitel, depois da loja da Coca-Cola',
       telefone: '929 294 464', whatsapp: '929294464', email: '',
       moeda: 'Kz', indicativo: '244', diaVencimento: 10, propinaPadrao: 35000,
-      faturacaoAuto: true, saldoMinimo: 500, iban: '', linkAppPais: '', serieFatura: 'FR', anoFatura: String(new Date().getFullYear()), proxFatura: 1,
+      faturacaoAuto: true, multaAtiva: false, multaTipo: 'Valor fixo', multaValor: 0, multaDesde: '', saldoMinimo: 500, iban: '', linkAppPais: '', serieFatura: 'FR', anoFatura: String(new Date().getFullYear()), proxFatura: 1,
       turmas: ['Berçário', '1 ano', '2 anos', '3 anos', '4 anos', '5 anos']
     };
   },

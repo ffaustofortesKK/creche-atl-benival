@@ -228,6 +228,8 @@ const P = {
     setInterval(() => this.atualizar(true), 60000);
     if (this.sessao) await this.atualizar(); else this.render();
   },
+  multaDe(x) { return x && !x.pago && !x.multaIsenta ? Number(x.multa || 0) : 0; },
+  devido(x) { return Number(x.valor || 0) + this.multaDe(x); },
   moeda() { return (this.d && this.d.escola && this.d.escola.moeda) || 'Kz'; },
   money(v) { return Number(v || 0).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + esc(this.moeda()); },
   toast(m, erro) { const t = document.createElement('div'); t.className = 'toast' + (erro ? ' erro' : ''); t.textContent = m; document.getElementById('toast-root').appendChild(t); setTimeout(() => t.remove(), 3200); },
@@ -400,7 +402,7 @@ const P = {
         <strong>${!p || !p.entrada ? 'Ainda não entrou na escola' : !p.saida ? 'Está na escola' : 'Já saiu da escola'}</strong>
         <div class="p-linhas"><div><span>Entrada</span><b>${esc(p && p.entrada || '—')}</b></div><div><span>Saída</span><b>${esc(p && p.saida || '—')}</b></div></div></section>
       <div class="p-grelha"><button class="p-cartao p-kpi" onclick="P.ir('carteira')"><small>Saldo do cartão</small><strong class="${s <= 0 ? 'neg' : ''}">${this.money(s)}</strong></button>
-        <button class="p-cartao p-kpi ${atr.length ? 'alerta' : ''}" onclick="P.ir('propinas')"><small>${atr.length ? 'Em atraso' : 'Por pagar'}</small><strong>${this.money((atr.length ? atr : pend).reduce((t, x) => t + Number(x.valor), 0))}</strong></button></div>
+        <button class="p-cartao p-kpi ${atr.length ? 'alerta' : ''}" onclick="P.ir('propinas')"><small>${atr.length ? 'Em atraso' : 'Por pagar'}</small><strong>${this.money((atr.length ? atr : pend).reduce((t, x) => t + this.devido(x), 0))}</strong></button></div>
       <button class="p-cartao p-link" onclick="P.ir('ficha')"><span>📋</span><div><b>Ficha de ${esc(c.nome.split(' ')[0])}</b><small>Saúde, autorizados a recolher e seguro</small></div><span>›</span></button>
       ${ementa.length ? `<section class="p-cartao"><h3>🍽️ Ementa de hoje</h3>${ementa.map(e => `<div class="p-item"><div><small>${esc(e.refeicao)}</small><b>${esc(e.prato)}</b></div></div>`).join('')}</section>` : ''}
       ${ev.length ? `<section class="p-cartao"><h3>🎉 Próximos eventos</h3>${ev.map(e => `<div class="p-item" onclick="P.ir('eventos')"><div><b>${esc(e.titulo)}</b><small>${esc(diaPt(e.data))}${e.horaInicio ? ' · ' + esc(e.horaInicio) : ''}</small></div>${e.valor ? `<span>${this.money(e.valor)}</span>` : ''}</div>`).join('')}</section>` : ''}
@@ -409,8 +411,8 @@ const P = {
   ecra_propinas(c) {
     const h = hoje(), pend = this.d.cobrancas.filter(x => x.criancaId === c.id && !x.pago).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
     const fats = this.d.faturas.filter(f => f.criancaId === c.id && !f.anulada), e = this.d.escola;
-    return `<section class="p-cartao"><h3>Por pagar</h3>${pend.length ? pend.map(x => { const [t, cor] = this.estadoCob(x); return `<div class="p-item"><div><b>${esc(x.descricao)}</b><small>Vence ${esc(dataPt(x.vencimento))}</small></div><div class="p-dir"><span>${this.money(x.valor)}</span><span class="p-tag ${cor}">${t}${t === 'Em atraso' ? ' · ' + Util.diffDias(x.vencimento, h) + ' dias' : ''}</span></div></div>`; }).join('')
-        + `<div class="p-total">Total <b>${this.money(pend.reduce((s, x) => s + Number(x.valor), 0))}</b></div>` : '<p class="p-ok">✔ Está tudo pago. Obrigado!</p>'}</section>
+    return `<section class="p-cartao"><h3>Por pagar</h3>${pend.length ? pend.map(x => { const [t, cor] = this.estadoCob(x); return `<div class="p-item"><div><b>${esc(x.descricao)}</b><small>Vence ${esc(dataPt(x.vencimento))}</small></div><div class="p-dir"><span>${this.money(this.devido(x))}</span>${this.multaDe(x) ? `<small class="p-multa">inclui multa de ${this.money(this.multaDe(x))}</small>` : ''}<span class="p-tag ${cor}">${t}${t === 'Em atraso' ? ' · ' + Util.diffDias(x.vencimento, h) + ' dias' : ''}</span></div></div>`; }).join('')
+        + `<div class="p-total">Total <b>${this.money(pend.reduce((s, x) => s + this.devido(x), 0))}</b></div>${pend.some(x => !this.multaDe(x) && x.tipo === 'Propina' && h <= x.vencimento) ? '<p class="p-suave">Pague até à data de vencimento para evitar multa por atraso.</p>' : ''}` : '<p class="p-ok">✔ Está tudo pago. Obrigado!</p>'}</section>
       <section class="p-cartao"><h3>Como pagar</h3><p>Na tesouraria da escola${e.iban ? `, ou por transferência para o IBAN <b class="p-iban">${esc(e.iban)}</b> indicando o nome da criança` : ''}. Depois do pagamento recebe a fatura-recibo.</p>
         ${e.whatsapp ? `<a class="p-btn" href="https://wa.me/${esc(String(e.indicativo || '244') + String(e.whatsapp).replace(/\D/g, '').slice(-9))}" target="_blank" rel="noopener">Falar com a escola no WhatsApp</a>` : ''}</section>
       <section class="p-cartao"><h3>Pagamentos feitos</h3>${fats.length ? fats.map(f => `<div class="p-item"><div><b>${esc(f.numero)}</b><small>${esc(dataPt(f.data))} · ${esc(f.metodo)}</small><small>${esc(f.itens.map(i => i.descricao).join(', '))}</small></div><span>${this.money(f.total)}</span></div>`).join('') : '<p class="p-suave">Ainda sem pagamentos.</p>'}</section>`;

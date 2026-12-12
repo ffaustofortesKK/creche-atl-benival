@@ -118,6 +118,10 @@ const Admin = {
         UI.campo('Série das faturas', 'serieFatura', c.serieFatura) + UI.campo('Próximo número de fatura', 'proxFatura', c.proxFatura, { tipo: 'number', min: 1 }) +
         UI.campo('IBAN da creche (mostrado aos pais para pagamentos e carregamentos)', 'iban', c.iban, { largo: true }) +
         UI.campo('Faturação automática: criar sozinho as propinas e o transporte de cada mês', 'faturacaoAuto', c.faturacaoAuto, { tipo: 'checkbox', largo: true }))}
+      ${UI.grupo('Multa por atraso nas propinas',
+        UI.campo('Cobrar multa às propinas pagas depois do dia de vencimento', 'multaAtiva', c.multaAtiva, { tipo: 'checkbox', largo: true }) +
+        UI.campo('Tipo de multa', 'multaTipo', c.multaTipo || 'Valor fixo', { tipo: 'select', opcoes: ['Valor fixo', 'Percentagem da propina'] }) +
+        UI.campo(`Valor da multa (${c.moeda} ou %)`, 'multaValor', c.multaValor || 0, { tipo: 'number', min: 0, ajuda: 'Pagamento sem multa do dia 1 ao dia de vencimento acima' }))}
       ${UI.grupo('Cartão do aluno e app dos pais',
         UI.campo(`Avisar os pais quando o saldo ficar abaixo de (${c.moeda})`, 'saldoMinimo', c.saldoMinimo, { tipo: 'number', min: 0 }) +
         UI.campo('Endereço da app dos pais', 'linkAppPais', c.linkAppPais, { largo: true, ph: 'https://ffaustofortesKK.github.io/creche-atl-benival/pais.html', ajuda: 'Deixe vazio para usar o endereço do GitHub Pages' }))}
@@ -129,7 +133,10 @@ const Admin = {
       const d = UI.lerForm(e.target);
       d.turmas = e.target.elements._turmas.value.split(',').map(s => s.trim()).filter(Boolean);
       d.diaVencimento = Math.min(28, Math.max(1, d.diaVencimento || 10));
+      d.multaValor = Number(d.multaValor) || 0;
+      if (d.multaAtiva && !DB.data.config.multaAtiva) d.multaDesde = Util.mesAtual();
       Object.assign(DB.data.config, d); DB.save();
+      Tes.aplicarMultas();
       if (d.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
       UI.toast('Configurações guardadas.'); App.render();
     });

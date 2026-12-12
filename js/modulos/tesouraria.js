@@ -24,9 +24,63 @@ const Tes = {
     const m = {};
     this.emAtraso().forEach(c => {
       const x = m[c.criancaId] = m[c.criancaId] || { total: 0, n: 0, itens: [], dias: 0 };
-      x.total += Number(c.valor); x.n++; x.itens.push(c); x.dias = Math.max(x.dias, this.diasAtraso(c));
+      x.total += this.devido(c); x.n++; x.itens.push(c); x.dias = Math.max(x.dias, this.diasAtraso(c));
     });
     return m;
+  },
+  /* ---------- Multa por atraso nas propinas ----------
+     As propinas pagam-se do dia 1 ao dia de vencimento (por defeito 10). Depois desse dia, se a multa
+     estiver ligada, é lançada uma vez na cobrança (campo "multa") e entra no total a pagar e na fatura. */
+  multaCfg() { const c = DB.data.config; return { ativa: !!c.multaAtiva, tipo: c.multaTipo === 'Percentagem da propina' ? 'pct' : 'fixo', valor: Number(c.multaValor) || 0, desde: c.multaDesde || '0000-00' }; },
+  calcMulta(c) { const m = this.multaCfg(); return m.tipo === 'pct' ? Math.round(Number(c.valor || 0) * m.valor / 100) : m.valor; },
+  multa(c) { return c && !c.multaIsenta ? Number(c.multa || 0) : 0; },
+  devido(c) { return Number(c.valor || 0) + (c.pago ? 0 : this.multa(c)); },
+  aplicarMultas() {
+    const m = this.multaCfg(); if (!m.ativa || m.valor <= 0) return 0;
+    const h = Util.hoje(); let n = 0;
+    DB.data.cobrancas.forEach(c => {
+      if (c.tipo !== 'Propina' || c.pago || c.anulada || c.multaIsenta || c.multa != null || !(h > c.vencimento) || (c.referencia || '') < m.desde) return;
+      const v = this.calcMulta(c); if (v <= 0) return;
+      c.multa = v; c.multaEm = h; c.atualizadoEm = new Date().toISOString(); n++;
+    });
+    if (n) DB.save();
+    return n;
+  },
+  textoMulta() {
+    const m = this.multaCfg(), dia = DB.data.config.diaVencimento || 10;
+    if (!m.ativa || m.valor <= 0) return `Pagamento das propinas do dia 1 ao dia ${dia}. Multa por atraso: desligada.`;
+    return `Pagamento das propinas do dia 1 ao dia ${dia}. A partir do dia ${Number(dia) + 1}: multa de ${m.tipo === 'pct' ? m.valor + '% da propina' : UI.money(m.valor)}.`;
+  },
+  formMulta() {
+    const c = DB.data.config, m = this.multaCfg();
+    UI.modal('Multa por atraso nas propinas', `<div class="grade">
+      ${UI.campo('Cobrar multa às propinas pagas fora do prazo', 'multaAtiva', c.multaAtiva, { tipo: 'checkbox', largo: true })}
+      ${UI.campo('Pagar sem multa do dia 1 até ao dia', 'diaVencimento', c.diaVencimento || 10, { tipo: 'number', min: 1, req: true, ajuda: 'Ex.: 10 = paga-se do dia 1 ao dia 10 de cada mês' })}
+      ${UI.campo('Tipo de multa', 'multaTipo', c.multaTipo || 'Valor fixo', { tipo: 'select', opcoes: ['Valor fixo', 'Percentagem da propina'] })}
+      ${UI.campo(`Valor da multa (${c.moeda} ou %)`, 'multaValor', c.multaValor || '', { tipo: 'number', min: 0, req: true, ajuda: 'Valor fixo em ' + c.moeda + ', ou percentagem (ex.: 10 = 10% da propina)' })}
+      ${m.ativa ? '' : UI.campo('Aplicar também às propinas que já estão em atraso', '_retro', false, { tipo: 'checkbox', largo: true })}</div>
+      <p class="nota">A multa é lançada uma só vez, no dia seguinte ao prazo, e aparece no total a pagar, no lembrete de WhatsApp, na app dos pais e na fatura-recibo. Pode perdoar a multa de uma propina em "Perdoar multa".</p>`, {
+      botao: 'Guardar', onSubmit: (d, form) => {
+        const dia = Math.min(28, Math.max(1, Number(d.diaVencimento) || 10));
+        const ligar = d.multaAtiva && !c.multaAtiva;
+        Object.assign(c, { multaAtiva: !!d.multaAtiva, multaTipo: d.multaTipo, multaValor: Number(d.multaValor) || 0 });
+        if (ligar) c.multaDesde = form.elements._retro && form.elements._retro.checked ? '0000-00' : Util.mesAtual();
+        if (dia !== Number(c.diaVencimento)) {
+          c.diaVencimento = dia;
+          // propinas e transporte por pagar deste mês e seguintes passam a vencer no novo dia
+          DB.data.cobrancas.forEach(x => { if (!x.pago && !x.anulada && (x.tipo === 'Propina' || x.tipo === 'Transporte') && x.referencia >= Util.mesAtual() && x.multa == null) { x.vencimento = this.vencimento(x.referencia); x.atualizadoEm = new Date().toISOString(); } });
+        }
+        DB.save();
+        const n = this.aplicarMultas();
+        UI.toast('Multa por atraso guardada.' + (n ? ` Multa lançada em ${n} propina(s) em atraso.` : '')); App.render();
+      }
+    });
+  },
+  perdoarMulta(id) {
+    const c = DB.get('cobrancas', id);
+    UI.confirmar(`Perdoar a multa de ${UI.money(this.multa(c))} desta propina (${UI.esc(Adm.nome(c.criancaId))})?`, () => {
+      DB.update('cobrancas', id, { multaIsenta: true, multaPerdoadaPor: (App.user && App.user.nome) || '' }); UI.toast('Multa perdoada.'); App.render();
+    }, 'Perdoar multa');
   },
   vencimento(ym) { const dia = Math.min(28, Math.max(1, Number(DB.data.config.diaVencimento) || 10)); return ym + '-' + Util.pad(dia); },
 
@@ -63,8 +117,9 @@ const Tes = {
     const f = {
       id: Util.uid(), numero, data: dt, hora: Util.agora(), criancaId, criancaNome: c.nome, turma: c.turma,
       cliente: e.nome || '', clienteTelefone: e.whatsapp || e.telefone || '', clienteNif: e.nif || '',
-      itens: cobs.map(x => ({ cobrancaId: x.id, descricao: x.descricao, referencia: x.referencia, valor: Number(x.valor) })),
-      total: Util.soma(cobs, 'valor'), metodo, referencia: referencia || '', obs: obs || '',
+      itens: cobs.flatMap(x => [{ cobrancaId: x.id, descricao: x.descricao, referencia: x.referencia, valor: Number(x.valor) }]
+        .concat(this.multa(x) ? [{ cobrancaId: x.id, descricao: 'Multa por atraso — ' + x.descricao, referencia: x.referencia, valor: this.multa(x), multa: true }] : [])),
+      total: cobs.reduce((t, x) => t + this.devido(x), 0), metodo, referencia: referencia || '', obs: obs || '',
       operador: (App.user && App.user.nome) || '', anulada: false
     };
     DB.data.faturas.push(f);
@@ -94,6 +149,7 @@ const Tes = {
 
   /* ================= COBRANÇAS E ALERTAS ================= */
   renderCobrancas(el) {
+    this.aplicarMultas();
     const f = this.filtro, cfg = DB.data.config, atraso = this.atrasoPorCrianca();
     const totalAtraso = Object.values(atraso).reduce((s, x) => s + x.total, 0);
     const mes = f.mes || Util.mesAtual();
@@ -101,7 +157,7 @@ const Tes = {
     const alertas = Object.entries(atraso).sort((a, b) => b[1].dias - a[1].dias).map(([cid, x]) => {
       const c = DB.get('criancas', cid); if (!c) return '';
       const msg = `Olá ${c.encarregado1?.nome || ''}, a ${cfg.nome} informa que tem pagamento(s) em atraso referente(s) a ${c.nome}:\n` +
-        x.itens.map(i => `• ${i.descricao}: ${UI.num(i.valor)} ${cfg.moeda} (venceu a ${UI.data(i.vencimento)})`).join('\n') +
+        x.itens.map(i => `• ${i.descricao}: ${UI.num(i.valor)} ${cfg.moeda} (venceu a ${UI.data(i.vencimento)})` + (this.multa(i) ? `\n   + multa por atraso: ${UI.num(this.multa(i))} ${cfg.moeda}` : '')).join('\n') +
         `\nTotal: ${UI.num(x.total)} ${cfg.moeda}.\nAgradecemos a regularização com a maior brevidade. Obrigado!`;
       return `<div class="alerta-linha"><div><strong>${UI.esc(c.nome)}</strong> — ${UI.esc(c.encarregado1?.nome || '')} <small>${UI.esc(Adm.contacto(c))}</small><br>
         <small>${x.n} cobrança(s) · atraso máximo ${x.dias} dias</small></div><div class="valor">${UI.money(x.total)}</div>
@@ -115,11 +171,11 @@ const Tes = {
     ).sort((a, b) => b.vencimento.localeCompare(a.vencimento) || Adm.nome(a.criancaId).localeCompare(Adm.nome(b.criancaId)));
 
     el.innerHTML = UI.cabecalho('Propinas e Cobranças', 'Cobranças mensais de propinas e transporte, com alertas de atraso',
-      `<button class="btn" onclick="Tes.formAvulsa()">+ Cobrança avulsa</button><button class="btn" onclick="Tes.gerarManual()">Gerar cobranças do mês</button><button class="btn prim" onclick="Tes.receber()">Registar pagamento</button>`) +
+      `<button class="btn" onclick="Tes.formMulta()">⚙ Multa por atraso</button><button class="btn" onclick="Tes.formAvulsa()">+ Cobrança avulsa</button><button class="btn" onclick="Tes.gerarManual()">Gerar cobranças do mês</button><button class="btn prim" onclick="Tes.receber()">Registar pagamento</button>`) +
       `<div class="kpis">${UI.cartao('Em atraso', UI.money(totalAtraso), `${Object.keys(atraso).length} criança(s)`, 'vermelho')}
         ${UI.cartao('A cobrar em ' + UI.mes(mes), UI.money(Util.soma(doMes, 'valor')), `${doMes.length} cobranças`)}
         ${UI.cartao('Já recebido de ' + UI.mes(mes), UI.money(Util.soma(doMes.filter(c => c.pago), 'valor')), '', 'verde')}
-        ${UI.cartao('Por receber de ' + UI.mes(mes), UI.money(Util.soma(doMes.filter(c => !c.pago), 'valor')), `vence a ${UI.data(this.vencimento(mes))}`, 'amarelo')}</div>` +
+        ${UI.cartao('Por receber de ' + UI.mes(mes), UI.money(doMes.filter(c => !c.pago).reduce((t, c) => t + this.devido(c), 0)), `vence a ${UI.data(this.vencimento(mes))}`, 'amarelo')}</div>` +
       (alertas ? `<div class="painel-alerta"><h3>⚠ Propinas em atraso</h3>${alertas}</div>` : `<div class="painel-ok">✔ Não há propinas em atraso.</div>`) +
       `<div class="barra">
         <input type="search" placeholder="Pesquisar criança…" value="${UI.esc(f.q)}" oninput="Tes.filtro.q=this.value;Tes.listaRefresh()">
@@ -128,13 +184,13 @@ const Tes = {
         <select onchange="Tes.filtro.tipo=this.value;Tes.listaRefresh()">${['', ...this.TIPOS].map(v => `<option value="${v}" ${v === f.tipo ? 'selected' : ''}>${v || 'Todos os tipos'}</option>`).join('')}</select>
         ${f.mes || f.estado || f.tipo || f.q ? `<button class="btn peq" onclick="Tes.filtro={mes:'',estado:'',tipo:'',q:''};App.render()">Limpar filtros</button>` : ''}
       </div><div id="lista-cob">${this.tabelaCobrancas(l)}</div>` +
-      `<p class="nota">${cfg.faturacaoAuto ? '✔ Faturação automática ligada: as propinas e o transporte de cada mês são criados sozinhos no início do mês.' : 'A faturação automática está desligada. Use "Gerar cobranças do mês".'} Vencimento: dia ${UI.esc(cfg.diaVencimento)} de cada mês.</p>`;
+      `<p class="nota">${cfg.faturacaoAuto ? '✔ Faturação automática ligada: as propinas e o transporte de cada mês são criados sozinhos no início do mês.' : 'A faturação automática está desligada. Use "Gerar cobranças do mês".'} ${UI.esc(this.textoMulta())}</p>`;
   },
   listaRefresh() { const el = document.getElementById('conteudo'); if (!el) return; this.renderCobrancas(el); const i = el.querySelector('input[type=search]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } },
   tabelaCobrancas(l) {
     return UI.tabela(['Criança', 'Descrição', 'Tipo', 'Vencimento', 'Valor', 'Estado', ''], l.map(c => [
-      `<strong>${UI.esc(Adm.nome(c.criancaId))}</strong>`, UI.esc(c.descricao), UI.esc(c.tipo), UI.data(c.vencimento), UI.money(c.valor), this.badgeEstado(c),
-      `<div class="acoes-linha">${!c.pago && !c.anulada ? `<button class="btn prim peq" onclick="Tes.receber('${c.criancaId}')">Receber</button><button class="btn peq" onclick="Tes.editarCobranca('${c.id}')">Editar</button><button class="btn peq perigo" onclick="Tes.anularCobranca('${c.id}')">Anular</button>` : ''}
+      `<strong>${UI.esc(Adm.nome(c.criancaId))}</strong>`, UI.esc(c.descricao), UI.esc(c.tipo), UI.data(c.vencimento), UI.money(c.valor) + (this.multa(c) ? `<br><small class="multa">+ multa ${UI.money(this.multa(c))}</small>` : c.multaIsenta && c.multa ? '<br><small>multa perdoada</small>' : ''), this.badgeEstado(c),
+      `<div class="acoes-linha">${!c.pago && !c.anulada ? `<button class="btn prim peq" onclick="Tes.receber('${c.criancaId}')">Receber</button>${this.multa(c) ? `<button class="btn peq" onclick="Tes.perdoarMulta('${c.id}')">Perdoar multa</button>` : ''}<button class="btn peq" onclick="Tes.editarCobranca('${c.id}')">Editar</button><button class="btn peq perigo" onclick="Tes.anularCobranca('${c.id}')">Anular</button>` : ''}
        ${c.pago && c.faturaId ? `<button class="btn peq" onclick="Tes.verFatura('${c.faturaId}')">Fatura</button>` : ''}</div>`
     ]), 'Sem cobranças para estes filtros.');
   },
@@ -187,6 +243,8 @@ const Tes = {
         const ids = [...form.querySelectorAll('input[name="_cob"]:checked')].map(i => i.value);
         if (!d.criancaId) { UI.toast('Selecione a criança.', 'erro'); return false; }
         if (!ids.length) { UI.toast('Selecione pelo menos uma cobrança a pagar.', 'erro'); return false; }
+        [...form.querySelectorAll('input[name="_perdoar"]:checked')].map(i => i.value).filter(id => ids.includes(id))
+          .forEach(id => DB.update('cobrancas', id, { multaIsenta: true, multaPerdoadaPor: (App.user && App.user.nome) || '' }));
         const f = this.registarPagamento({ ...d, ids });
         if (!f) { UI.toast('Não foi possível registar o pagamento.', 'erro'); return false; }
         UI.toast('Pagamento registado. Fatura-recibo ' + f.numero + ' emitida.');
@@ -203,12 +261,15 @@ const Tes = {
         <p><button type="button" class="btn peq" onclick="Tes.adiantar('${cid}')">Gerar cobranças do próximo mês (pagamento adiantado)</button></p>`;
       return;
     }
-    box.innerHTML = `<h4>Selecione o que vai ser pago</h4><div class="lista-check">${l.map(c => `<label><input type="checkbox" name="_cob" value="${c.id}" data-valor="${Number(c.valor)}" checked>
-      <span>${UI.esc(c.descricao)} <small>· vence ${UI.data(c.vencimento)}</small> ${this.badgeEstado(c)}</span><strong>${UI.money(c.valor)}</strong></label>`).join('')}</div>
+    this.aplicarMultas();
+    box.innerHTML = `<h4>Selecione o que vai ser pago</h4><div class="lista-check">${l.map(c => `<label><input type="checkbox" name="_cob" value="${c.id}" data-valor="${Number(c.valor)}" data-multa="${this.multa(c)}" checked>
+      <span>${UI.esc(c.descricao)} <small>· vence ${UI.data(c.vencimento)}</small> ${this.badgeEstado(c)}${this.multa(c) ? `<br><small class="multa">+ multa por atraso ${UI.money(this.multa(c))}</small>` : ''}</span><strong>${UI.money(this.devido(c))}</strong></label>
+      ${this.multa(c) ? `<label class="perdoar"><input type="checkbox" name="_perdoar" value="${c.id}"> Não cobrar a multa desta propina (perdoar)</label>` : ''}`).join('')}</div>
       <div class="total-sel">Total a pagar: <strong id="total-sel"></strong></div>
       <p><button type="button" class="btn peq" onclick="Tes.adiantar('${cid}')">+ Adicionar próximo mês (pagamento adiantado)</button></p>`;
-    const upd = () => { box.querySelector('#total-sel').innerHTML = UI.money([...box.querySelectorAll('input[name="_cob"]:checked')].reduce((s, i) => s + Number(i.dataset.valor), 0)); };
-    box.querySelectorAll('input[name="_cob"]').forEach(i => i.addEventListener('change', upd)); upd();
+    const perdoa = id => { const p = box.querySelector(`input[name="_perdoar"][value="${id}"]`); return p && p.checked; };
+    const upd = () => { box.querySelector('#total-sel').innerHTML = UI.money([...box.querySelectorAll('input[name="_cob"]:checked')].reduce((s, i) => s + Number(i.dataset.valor) + (perdoa(i.value) ? 0 : Number(i.dataset.multa || 0)), 0)); };
+    box.querySelectorAll('input[name="_cob"], input[name="_perdoar"]').forEach(i => i.addEventListener('change', upd)); upd();
   },
   adiantar(cid) {
     // gera o primeiro mês futuro ainda sem cobrança

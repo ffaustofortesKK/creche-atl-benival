@@ -1,7 +1,8 @@
 {
-  "versao": "2026.12.11.16",
+  "versao": "2026.12.12.1",
   "data": "2026-12-11",
   "notas": [
+    "Tesouraria: multa por atraso nas propinas (pagamento do dia 1 ao dia 10) e nova página Previsões e balanço",
     "Leitor de QR sempre pronto no posto de entrada e na cantina (mesmo com o cursor fora da caixa) e compatível com leitores configurados com outro teclado",
     "Cantina: categorias na altura da venda (Ementa, Bebidas, Refeições, Sobremesas…). RH: férias na ficha do colaborador (dias por ano, transitados, férias marcadas e saldo)",
     "App \"Benival — Todas as apps\": instala-se uma vez no telemóvel e abre todas as outras (botão ⬅ Apps para voltar)",

@@ -346,3 +346,19 @@ pre.codigo { background: #0f2e2b; color: #ccfbf1; padding: 12px; border-radius: 
 
 .acesso-enc { border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px; margin-bottom: 12px; }
 .acesso-enc h4 { margin-bottom: 8px; } .acesso-enc h4 small { color: var(--suave); font-weight: 400; }
+
+.multa { color: #b42318; font-weight: 600; }
+.lista-check label.perdoar { font-size: .85rem; padding-left: 34px; color: #6b7f7b; background: transparent; }
+.pv-grafico { display: flex; flex-direction: column; gap: 10px; }
+.pv-mes { display: grid; grid-template-columns: 130px 1fr 150px; align-items: center; gap: 12px; }
+.pv-rot { font-weight: 600; }
+.pv-barras { display: flex; flex-direction: column; gap: 3px; }
+.pv-barra { height: 10px; border-radius: 6px; min-width: 2px; }
+.pv-barra.prev, .pv-cor.prev { background: #9ec9c1; }
+.pv-barra.est, .pv-cor.est { background: #1f6f63; }
+.pv-barra.desp, .pv-cor.desp { background: #e8a33d; }
+.pv-val { text-align: right; font-weight: 700; }
+.pos { color: #17773d; } .neg { color: #b42318; }
+.pv-legenda { font-size: .85rem; color: #6b7f7b; margin-top: 12px; }
+.pv-cor { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin: 0 4px 0 10px; }
+@media (max-width: 640px) { .pv-mes { grid-template-columns: 80px 1fr 110px; font-size: .85rem; } }

@@ -10,7 +10,7 @@
 const MENU = [
   { titulo: null, itens: ['painel'] },
   { titulo: 'Secretaria', area: 'administracao', itens: ['criancas', 'presencas', 'posto', 'cartoes', 'transporte', 'viaturas', 'eventos', 'alertasPais', 'pedidosPais', 'acessosPais', 'siteCreche', 'reclamacoes'] },
-  { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
+  { titulo: 'Tesouraria', area: 'tesouraria', itens: ['cobrancas', 'previsoes', 'faturas', 'carteiras', 'caixa', 'despesas', 'contabilidade'] },
   { titulo: 'Cantina', area: 'cantina', itens: ['venda', 'ementa', 'produtosCantina'] },
   { titulo: 'Armazém', area: 'estoque', itens: ['produtos', 'movimentos'] },
   { titulo: 'Recursos Humanos', area: 'rh', itens: ['funcionarios', 'presencasFunc', 'ausencias', 'salarios'] },
@@ -57,6 +57,7 @@ const App = {
       DB.save();
     }
     if (DB.data.config.faturacaoAuto) Tes.gerarCobrancas(Util.mesAtual());
+    Tes.aplicarMultas();
     Notif.limpar();
     if (PaisEscola.processarPedidos()) DB.save();
     this.user = null;
