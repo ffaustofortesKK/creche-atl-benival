@@ -40,7 +40,7 @@ function Atualizar {
         $raiz = Get-ChildItem -Path $tmp -Directory | Select-Object -First 1
         if (-not $raiz -or -not (Test-Path (Join-Path $raiz.FullName 'index.html'))) { return @{ estado = 'erro'; erro = 'Ficheiro descarregado incompleto.' } }
         # copia o programa; nunca toca na pasta "dados" (onde estão os registos)
-        & robocopy.exe $raiz.FullName $destino /E /R:1 /W:1 /XD instalador-windows dados .git .github /XF *.md *.sql .gitignore /NFL /NDL /NJH /NJS /NP | Out-Null
+        & robocopy.exe $raiz.FullName $destino /E /R:1 /W:1 /XD instalador-windows dados .git .github colegio /XF *.md *.sql .gitignore /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { return @{ estado = 'erro'; erro = "Falha ao copiar (código $LASTEXITCODE)." } }
         foreach ($s in 'iniciar.ps1', 'desinstalar.ps1') {
             $f = Join-Path $raiz.FullName "instalador-windows\$s"
